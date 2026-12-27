@@ -32,6 +32,7 @@ const rest = async (url, opts={}) => {
   if (!route.includes('/release')) return {objective:{target:'10 personnes l’utilisent chaque semaine'}};
   if (opts.method !== 'POST') { if (window.holdRead) await new Promise(r => window.releaseRead = r); return structuredClone(views[slug] || {...base,pending:null}); }
   posts.push({action,body:opts.body}); await new Promise(r => setTimeout(r, 250));
+  if (window.stageRefusal && action === 'stage') throw Error('409: ' + JSON.stringify({detail:'Éléments manquants :\\n- adresse publique\\n- aperçu'}));
   if (window.fail) throw Error('409: le brouillon a changé');
   if (action === 'stage') {
     const {stage, restore} = opts.body, view = views[slug] ||= {...structuredClone(base),pending:null,stable:null,news:false};
@@ -39,6 +40,8 @@ const rest = async (url, opts={}) => {
     if (stage === 'building') { shut[slug] = view.pending; view.pending = null; } else view.pending = restore && shut[slug] || null;
     view.stage = stage; return structuredClone(view);
   }
+  if (action === 'back' && views[slug].site) return structuredClone(views[slug] = {...views[slug], returning:{version:opts.body.version,steps:[{key:'deploy',state:'running'},{key:'online',state:'waiting'},{key:'stable',state:'waiting'}]}});
+  if (action === 'publish' && views[slug].site) return structuredClone(views[slug] = {...views[slug],pending:{...views[slug].pending,status:'publishing',steps:['tests','release','deploy','online','stable'].map((key,i)=>({key,state:i ? 'waiting' : 'running'}))}});
   return structuredClone(views[slug] = after[action](views[slug], opts.body));
 };
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest});
@@ -183,6 +186,32 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await building.click(); await said.getByText('Ceux qui suivent').waitFor();
     assert.equal(await said.getByText('Jalon en attente fermé').count(), 0, 'nothing was pending');
     await block.waitFor({state: 'detached'});
+    // A site uses the same milestone flow, including a separately polled return.
+    await posted(); await set('borealis', {site:{url:'https://example.com',preview_url:'https://preview.example.com',current:'1.0',online:'1.0',drift:false},pending:{status:'ready',sha:'site123',version:'2.0',changelog:'- Site',tries:['Voir la page'],steps:[]},news:true});
+    await say('Borealis 2.0 est prêt à mettre en ligne'); await say('À essayer avant, sur l’aperçu');
+    for (const name of ['Site public','Aperçu']) { const link = block.getByRole('link',{name}); assert.equal(await link.getAttribute('target'),'_blank'); assert.equal(await link.getAttribute('rel'),'noopener'); assert((await link.boundingBox()).height >= 44); }
+    await shot('site-ready');
+    await page.evaluate(() => { window.stageRefusal = true; }); await building.click();
+    const refusal = page.locator('.release-stage [role=alert]'); await refusal.waitFor();
+    assert.equal((await refusal.innerText()).replace(/\u00a0/g,' '),'Éléments manquants :\n- adresse publique\n- aperçu'); assert.equal(await refusal.evaluate(n => getComputedStyle(n).whiteSpace),'pre-line');
+    await full('site-refusal'); await page.evaluate(() => { window.stageRefusal = false; }); await posted();
+    await click('Mettre la 2.0 en ligne'); await say('Mise en ligne en cours'); assert.equal(await block.locator('.release-steps li').count(),5); await say('Site mis en ligne'); await say('Adresse publique vérifiée'); await shot('site-publishing');
+    await page.evaluate(() => { views.borealis.pending = {...views.borealis.pending,status:'failed',error:'Déploiement refusé',detail:'Erreur technique'}; });
+    await say('La mise en ligne a échoué'); await say('La 1.0 est toujours en ligne.'); assert.equal(await block.getByText('La branche stable n’a pas bougé.').count(),0); await shot('site-failed');
+    await set('borealis', {site:{url:'https://example.com',preview_url:'https://preview.example.com',current:'1.0',online:'0.9',drift:true}});
+    await say('La 0.9 est en ligne, alors que la version publiée est la 1.0.'); await shot('site-drift');
+    await click('Remettre la 1.0 en ligne'); await say('Retour à la 1.0 en cours');
+    assert.deepEqual((await posted()).pop(),{action:'back',body:{version:'1.0',again:true}}); assert(await building.isDisabled()); assert.equal(await block.getByRole('button').count(),0); await shot('site-returning');
+    await page.evaluate(() => Object.assign(views.borealis,{returning:null,pending:null,news:false,site:{...views.borealis.site,online:'1.0',drift:false},back:{to:'1.0',from:null}}));
+    await say('La 1.0 est de nouveau en ligne'); assert.equal(await block.getByText('reste dans').count(),0); await shot('site-returned');
+    await set('borealis',{back:null,published:{version:'2.0',changelog:'- Site'},previous:'1.0',site:{url:'https://example.com',preview_url:'https://preview.example.com',current:'2.0',online:'2.0',drift:false}});
+    await say('La 2.0 est en ligne'); await say('Tes visiteurs voient cette version.'); await shot('site-published');
+    await click('Revenir à la 1.0'); await say('Retour à la 1.0 en cours'); assert.deepEqual((await posted()).pop(),{action:'back',body:{version:'1.0'}});
+    await page.evaluate(() => Object.assign(views.borealis,{returning:null,back_error:{to:'1.0',error:'Déploiement refusé',detail:'Détail brut'}}));
+    await say('Le retour à la 1.0 a échoué.'); await say('La 2.0 est en ligne'); assert.equal(await block.locator('.release-back-error details').getAttribute('open'),null); await shot('site-back-error');
+    await block.locator('.release-back-error summary').click(); await say('Détail brut');
+    await set('borealis',{back_error:null,site:{url:'javascript:alert(1)',preview_url:'https://preview.example.com',current:'2.0',online:null,drift:true}});
+    await say('L’adresse publique ne répond pas, ou ne dit pas quelle version elle montre.'); assert.equal(await block.getByText('La 2.0 est en ligne').count(),0,'no contradicting title'); assert.equal(await block.getByRole('link',{name:'Site public'}).count(),0); await shot('site-unknown');
     assert.deepEqual(errors, []); await context.close(); console.log('ok release ' + width);
   }} finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
