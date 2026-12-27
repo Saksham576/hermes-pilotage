@@ -83,7 +83,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.58.0'
+    assert version == '3.59.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -689,7 +689,7 @@ def test_fields_keep_their_draft_across_a_reload():
     import shutil, subprocess
     import pytest
     js = (PKG / 'desktop' / 'plugin.js').read_text()
-    for wired in ("useDraft(cardDraft('abandon',item))", "key = cardDraft('reply',item)", "useDraft('request')",
+    for wired in ("useDraft(cardDraft('abandon',item))", "key = cardDraft('reply',item)", "useDraft('request' + suffix)",
                   "useDraft('post:' + post.id, expected)", "useDraft('card-title:' + slug)", "useDraft('card-text:' + slug)"):
         assert wired in js, wired
     assert 'draft:replyKey' in js and 'draft:key' in js  # sheet, next-up card and row

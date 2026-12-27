@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.58.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.59.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -3386,9 +3386,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }
     return {state,seconds,error,start,stop,cancel};
   }
-  function Ask({projects, reload, loading}) {
+  function Ask({projects, reload, loading, home = '', page}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
-    const [value,setValue,clearValue] = useDraft('request'), [project,setProject,clearProject] = useDraft('request-project');
+    const suffix = home ? ':' + home : '';
+    const [value,setValue,clearValue] = useDraft('request' + suffix), [project,setProject] = useDraft('request-project' + suffix, home);
     const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
     const area = useRef(null), pick = useImages(pending), voice = useVoice(spoken=>setValue(value ? value + '\n' + spoken : spoken));
@@ -3400,8 +3401,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (voiceBusy || pending || pick.reading || !value.trim()) return;
       setPending(true); setMessage('');
       try {
-        const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload()})});
-        setSent(r); clearValue(); clearProject(); pick.clear();
+        const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload(),page:page ? page() : undefined})});
+        setSent(r); clearValue(); setProject(home); pick.clear();
         await reload();
       } catch (e) { setMessage(readError(e)); }
       finally { setPending(false); }
@@ -3425,6 +3426,21 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || voiceBusy || pick.reading || !value.trim()))),
       h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? t('close') : text(t('requestOpen'))));
+  }
+  function RequestForm({project}) {
+    const [projects, setProjects] = useState(null);
+    useEffect(() => {
+      let live = true;
+      Promise.all([SDK.fetchJSON(API + 'config'), SDK.fetchJSON(API + 'projects')]).then(([value, result]) => {
+        if (!live) return;
+        config = normalizeConfig(value);
+        try { localStorage.setItem('pilotage:config', JSON.stringify(config)); } catch (_) {}
+        if (config.modules.requests) setProjects(result.projects);
+      }).catch(() => {});
+      return () => { live = false; };
+    }, []);
+    if (!projects) return null;
+    return h('div',{className:'pilotage pilotage-request'},h(Ask,{projects,reload:async()=>{},home:projects.some(p=>p.slug===project) ? project : '',page:()=>(location.hash.slice(1) || location.pathname).slice(0,500)}));
   }
   const metrics = [['visites','visits'],['actions','actions'],['inscrits','signups'],['prospects','prospects'],['retours','feedback']];
   function Aspect({item,slug,reload,outbox}) {
@@ -5645,6 +5661,9 @@ export default {
     storage = ctx.storage;
     onEvent = ctx.onEvent || null;
     draftSweep();
+    window.PilotageRequest = RequestForm;
+    window.dispatchEvent(new Event('pilotage-request'));
+    ctx.onDispose(() => { delete window.PilotageRequest; window.dispatchEvent(new Event('pilotage-request')); });
     const style = document.createElement('style');
     style.dataset.plugin = 'pilotage';
     style.textContent = CSS + CSS_COMMS + CSS_HISTORY + CSS_FOOT + CSS_VISIT + CSS_SEARCH + CSS_UNDO + CSS_INDICATORS + `
@@ -5710,6 +5729,10 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage .house-wait{display:block;height:236px;border-radius:var(--r-control)}
 .pilotage .house-overlay{z-index:950}.pilotage .house-dialog{display:flex;flex-direction:column;gap:10px;box-sizing:border-box;width:min(1500px,100%);max-height:100%;padding:14px 16px 16px;border:1px solid var(--line-strong);border-radius:var(--r-floating);background:var(--bg);outline:none}.pilotage .house-dialog .house-head{flex:none;justify-content:space-between}.pilotage .house-scroll{min-height:0;overflow:auto}
 .pilotage .block-reason{display:block;color:var(--muted);font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.pilotage.pilotage-request{display:contents}
+.pilotage.pilotage-request .ask-open{display:inline-flex}
+.pilotage.pilotage-request .ask-fab{pointer-events:auto}
+:has(+.pilotage-request){padding-bottom:140px !important}
 ` + CSS_LOADING + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());

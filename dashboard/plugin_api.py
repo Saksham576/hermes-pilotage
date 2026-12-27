@@ -441,6 +441,16 @@ def search(q: Annotated[str, Query(max_length=120)] = ''):
     return {'results': [x[2] for x in out[:SEARCH_LIMIT]]}
 
 
+@router.get('/projects')
+def project_picker():
+    path = projects_db.projects_db_path()
+    if not path.exists():
+        return {'projects': []}
+    with closing(ro(path)) as conn:
+        projects = projects_db.list_projects(conn, include_archived=False)
+    return {'projects': sorted(({'slug': p.slug, 'name': p.name} for p in projects), key=lambda p: norm(p['name']))}
+
+
 @router.get('/overview')
 def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotated[int, Query(ge=0)] = 0):
     now = int(time.time())
@@ -1120,6 +1130,7 @@ def park(b: Park):
 class Feedback(BaseModel):
     text: str
     project: str | None = None
+    page: str | None = Field(None, max_length=500)
     images: list[ReplyImage] = Field(default_factory=list, max_length=4)
 
 
@@ -1230,7 +1241,8 @@ def transcribe(b: Recording):
 
 @router.post('/feedback', dependencies=[Depends(lambda: require_module('requests'))])
 def feedback(b: Feedback):
-    tid = create_request_card(b.text, project=b.project, images=decode_images(b.images))
+    source = _tr('request_page', page=' '.join(b.page.split())) if b.page and b.page.strip() else None
+    tid = create_request_card(b.text, project=b.project, source=source, images=decode_images(b.images))
     return {'ok': True, 'board': config()['requests']['board'], 'task_id': tid}
 
 
