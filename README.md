@@ -22,7 +22,7 @@ A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs
 hermes plugins install Zacaria/hermes-pilotage
 ```
 
-Open the Hermes dashboard or desktop app: Pilotage appears as its own tab. Updates show up in `hermes plugins check-updates` and install with `hermes plugins update pilotage`. Pilotage requires Hermes 1.1.0 or later for its Python plugin SDK and runs on Linux, macOS and Windows. On Windows, automatic desk counts and restarts are not offered because they need Linux. With no settings it shows every board of your install in English, with all optional modules off.
+Open the Hermes dashboard or desktop app: Pilotage appears as its own tab (the first time, turn it on in Hermes Market → Installed if its switch is off). Updates show up in `hermes plugins check-updates` and install with `hermes plugins update pilotage`. Pilotage requires Hermes 1.1.0 or later for its Python plugin SDK and runs on Linux, macOS and Windows. On Windows, automatic desk counts and restarts are not offered because they need Linux. With no settings it shows every board of your install in English, with all optional modules off.
 
 ## Features
 
