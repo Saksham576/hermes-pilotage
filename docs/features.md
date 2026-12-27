@@ -87,6 +87,27 @@ The page follows the Hermes app's theme (light or dark) and works down to a 390 
 
 A failed read is distinguished from an empty result: the project objective offers a retry instead of suggesting that no objective exists, and connection failures are explained in the selected language. A slow objective read shows a quiet progress message after one second.
 
+## Milestones
+
+A milestone is what you choose to hand to your testers: a version tag, a changelog and the `stable` branch moved to it. It needs a project folder that is a Git repository with an `origin` remote, and a [`release.test`](configuration.md#milestone-tests) command in that repository.
+
+**Stages.** Every project starts in **Building**: nothing changes and no Git command runs. In **With testers**, the project page shows the version on `stable`, the one on the default branch and what you can do. Going back to Building closes the milestone in progress (undo brings it back); `stable`, tags and history stay as they are. The stage cannot change while a publication runs.
+
+**Flow.**
+
+1. **Prepare a milestone** pins the head of the default branch and files a card for your agent.
+2. The agent submits a changelog and things to try with `hermes -p <profile> pilotage draft <project> --changelog-file <file> --try "…"`, adding `--commit <sha>` when the milestone moved to another commit and `--version <x.y.z>` when you want a number of your own.
+3. You read and edit the changelog, then **Publish**, or answer **Not yet** with what is missing: a new card takes your remark.
+4. Publishing runs `release.test` on that exact commit, creates the tag `v<version>` (and the GitHub release when `origin` is on GitHub), then moves `stable`. A failed step leaves `stable` where it was, says which step failed and can be retried.
+
+The version is read from `plugin.yaml`, `package.json`, `pyproject.toml`, `Cargo.toml` or `VERSION`. Without any of them, the first is `0.1.0` and each next one raises the middle number. A tag that already exists on another commit is never moved.
+
+**Going back.** « Go back to <version> » adds a commit on `stable` with the previous version's files. History only moves forward, so testers get it as any other update; the default branch and data saved in between do not change.
+
+**Urgent fix.** A milestone commit must be pushed to a branch of `origin` and contain the released version. To ship a fix without the unreleased work: branch from the released commit (not from `stable`, which may hold a « Back to » commit), fix, bump the version, push, then `pilotage draft <project> --commit <sha> …`. This works with no milestone prepared. After publishing, merge that branch into the default branch: until then, milestones from it are refused.
+
+If `stable` is moved by hand, the next milestone must contain it, and going back is refused until then.
+
 ## Addresses
 
 Pilotage's route keeps the open view in its hash query: `project`, `view`, `card`, `history` and `checkpoint` identify a project, list, card, history panel and checkpoint. `view=indicators&checkpoint=delivery|autonomy|flow|goals` opens a tab of the indicators. `queue=desks` opens the number of desks and `queue=large` the enlarged queue; the browser's Back closes them. The French names `projet`, `vue`, `carte`, `historique` and `point` still work; English takes precedence when both are present. Back and Forward restore those views. For a cold start use `https://<host>/?pilotage&project=<slug>`; a card can be linked as `https://<host>/?pilotage&project=<slug>&card=<board>~<task_id>`. Search and the request form remain temporary.

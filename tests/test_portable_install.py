@@ -52,7 +52,7 @@ def check_text(text, allowed=frozenset()):
 def test_fresh_home_copied_plugin(tmp_path, monkeypatch):
     home = tmp_path / 'home'
     plugin = home / 'plugins' / 'pilotage'
-    tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).decode().split('\0')
+    tracked = subprocess.check_output(['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd=ROOT).decode().split('\0')
     for name in filter(None, tracked):
         path = ROOT / name
         if not path.is_file() or name.startswith('tests/'):

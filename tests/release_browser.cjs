@@ -1,0 +1,188 @@
+// The milestone screen on the whole page with real React in Chromium, the release API mocked.
+// REACT_ESM_DIR holds react.js and react-dom.js as ES modules (theme.js there paints the host theme);
+// NODE_PATH or PW_MODULE expose Playwright; RELEASE_SCREENSHOT_DIR saves the states.
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const {chromium} = require(process.env.PW_MODULE || 'playwright');
+const react = process.env.REACT_ESM_DIR, shots = process.env.RELEASE_SCREENSHOT_DIR;
+const source = fs.readFileSync(path.join(__dirname, '../desktop/plugin.js'), 'utf8') + '\nexport {Body};';
+const hostDir = path.join(react, '../webapp/assets');
+const hostCss = fs.existsSync(hostDir) ? fs.readdirSync(hostDir).filter(f => /^(main|sdk)-.*\.css$/.test(f)).map(f => fs.readFileSync(path.join(hostDir, f), 'utf8')).join('\n') : '';
+const theme = fs.existsSync(path.join(react, 'theme.js')) ? '<script src="/theme.js"></script>' : '<style>:root{color-scheme:dark;--radius-xs:4px;--radius-sm:6px;--radius-lg:10px;--radius-xl:14px}body{background:Canvas;color:CanvasText;font-family:system-ui}</style>';
+const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><link rel="stylesheet" href="/host.css">${theme}<style>body{margin:0}</style><script type="importmap">{"imports":{"react":"/react.js","react-dom/client":"/react-dom.js","react/jsx-runtime":"/jsx-runtime.js","@hermes/plugin-sdk":"/sdk.js"}}</script><div id="root"></div><script type="module" src="/entry.js"></script>`;
+
+const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin, {Body} from './plugin.js';
+const log = '- Dicte ta demande à la voix, relis le texte, puis envoie-la.\\n- Ce qui t’attend passe en premier.\\n- Les blocs de code se copient dans les fiches.';
+const ready = {status:'ready',sha:'abc123',version:'3.60',changelog:log,tries:['Dicter une demande et corriger le texte','Ouvrir la vue d’ensemble sur ton téléphone'],card:{board:'default',task_id:'t_rel'},steps:[],error:null,detail:null,remark:null};
+const base = {stage:'testers',error:null,branch:'main',main:'3.60',stable:'3.55',news:true,pending:ready,previous:null,published:null,back:null};
+window.states = (tests,release,stable) => [{key:'tests',state:tests},{key:'release',state:release},{key:'stable',state:stable}];
+window.views = {atlas:structuredClone(base), borealis:{...structuredClone(base),pending:null,news:false,main:'1.0',stable:'1.0'}};
+window.testers = new Set(['atlas','borealis']); window.shut = {}; window.calls = []; window.posts = []; window.fail = false;
+const project = slug => ({slug,name:slug[0].toUpperCase()+slug.slice(1),status:'avance',frise:[],en_cours:[],attend:slug==='atlas'?[{me:true,task_id:'t_ask',board:'default'}]:[],changes:{total:0}});
+const names = ['atlas','borealis','cedar'];
+const overview = () => ({generated_at:Math.floor(Date.now()/1000),projets:names.map(project),a_toi:[{board:'default',task_id:'t_ask',project:'Atlas',question:'Blue or red?',since:0}],a_trier:[],hors_projet:[],de_cote:[],projects:names.map(project),boards:{},profiles:[],releases:Object.fromEntries([...testers].map(s=>[s,{ready:views[s]?.pending?.status==='ready'}]))});
+const after = {prepare:v=>({...v,pending:{...ready,status:'drafting'}}),cancel:v=>({...v,pending:null}),publish:(v,b)=>({...v,pending:{...v.pending,status:'publishing',changelog:b.changelog,error:null,detail:null,steps:states('running','waiting','waiting')}}),
+  revise:(v,b)=>({...v,pending:{...v.pending,status:'drafting',remark:b.remark}}),back:(v,b)=>({...v,pending:null,published:null,previous:null,stable:b.version,back:{from:v.stable,to:b.version}})};
+const rest = async (url, opts={}) => {
+  const [route] = url.split('?'); calls.push(url);
+  if (route === '/config') return {language:'fr',timezone:'UTC',modules:{}};
+  if (route === '/overview') return overview();
+  const match = route.match(/^\\/projects\\/(\\w+)(?:\\/release(?:\\/(\\w+))?)?$/);
+  if (!match) return new Promise(()=>{});
+  const [, slug, action] = match;
+  if (!route.includes('/release')) return {objective:{target:'10 personnes l’utilisent chaque semaine'}};
+  if (opts.method !== 'POST') { if (window.holdRead) await new Promise(r => window.releaseRead = r); return structuredClone(views[slug] || {...base,pending:null}); }
+  posts.push({action,body:opts.body}); await new Promise(r => setTimeout(r, 250));
+  if (window.fail) throw Error('409: le brouillon a changé');
+  if (action === 'stage') {
+    const {stage, restore} = opts.body, view = views[slug] ||= {...structuredClone(base),pending:null,stable:null,news:false};
+    stage === 'testers' ? testers.add(slug) : testers.delete(slug);
+    if (stage === 'building') { shut[slug] = view.pending; view.pending = null; } else view.pending = restore && shut[slug] || null;
+    view.stage = stage; return structuredClone(view);
+  }
+  return structuredClone(views[slug] = after[action](views[slug], opts.body));
+};
+plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest});
+createRoot(document.getElementById('root')).render(React.createElement(Body));`;
+
+(async () => {
+  const browser = await chromium.launch({executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox']});
+  try { for (const width of [1280, 390]) {
+    const context = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce', hasTouch: width < 500}), page = await context.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.clock.install();
+    await page.route('http://pilotage.test/**', route => {
+      const name = new URL(route.request().url()).pathname.slice(1);
+      const files = {'': html, 'entry.js': entry, 'plugin.js': source, 'host.css': hostCss, 'sdk.js': 'export const host={}, ROUTES_AREA="routes", SIDEBAR_NAV_AREA="sidebar";'};
+      const file = path.join(react, name), body = files[name] ?? (name.endsWith('.js') && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined);
+      return route.fulfill({status: body === undefined ? 404 : 200, contentType: name.endsWith('.js') ? 'text/javascript' : name.endsWith('.css') ? 'text/css' : 'text/html', body: body || ''});
+    });
+    const block = page.locator('.release'), say = text => block.getByText(text).first().waitFor(), click = name => block.getByRole('button', {name, exact: true}).click();
+    const posted = () => page.evaluate(() => posts.splice(0));
+    const count = part => page.evaluate(p => calls.filter(c => c.split('?')[0] === p).length, part);
+    const show = async slug => { await page.evaluate(s => { location.hash = '#/pilotage?project=' + s; }, slug); await page.locator('.project-pane h1', {hasText: new RegExp(slug, 'i')}).waitFor(); };
+    const set = async (slug, patch) => { await show('cedar'); await page.evaluate(([s, v]) => Object.assign(views[s], v), [slug, patch]); await show(slug); };
+    const fits = async () => {
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page overflows');
+      const out = await block.evaluate(n => { const box = n.getBoundingClientRect(); return [...n.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > box.right + 1 && !e.closest('.sk')).map(e => e.className || e.tagName); });
+      assert.deepEqual(out, [], 'overflows the block');
+    };
+    const shot = async name => { await fits(); if (!shots) return; fs.mkdirSync(shots, {recursive: true}); await page.clock.runFor(2500); await page.waitForTimeout(2500); await block.scrollIntoViewIfNeeded(); await page.screenshot({path: path.join(shots, `${name}-${width}.png`)}); };
+
+    await page.goto('http://pilotage.test/#/pilotage?project=cedar');
+    await page.locator('.release-stage').waitFor();
+    assert.equal(await block.count(), 0); assert.equal(await count('/projects/cedar/release'), 0);
+    const group = page.getByRole('radiogroup', {name: 'Stade'}), radio = name => group.getByRole('radio', {name}), said = page.locator('.release-said');
+    const building = radio('En construction'), withTesters = radio('Avec testeurs'), undo = said.getByRole('button', {name: 'Annuler'});
+    const fill = l => l.evaluate(n => getComputedStyle(n).backgroundColor);
+    const full = async name => { assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page overflows'); if (!shots) return; fs.mkdirSync(shots, {recursive: true}); await page.evaluate(() => document.querySelector('.project-pane').scrollIntoView()); await page.screenshot({path: path.join(shots, `${name}-${width}.png`)}); };
+    assert(await building.isChecked());
+    assert.notEqual(await fill(building), await fill(withTesters), 'the current choice is filled');
+    for (const choice of [building, withTesters]) assert((await choice.boundingBox()).height >= 44);
+    if (width > 500) {
+      assert.equal(await page.locator('.strip-release').count(), 1);
+      const atlas = page.locator('.rack [data-slug=atlas]');
+      assert.equal(await atlas.locator('.strip-release').getAttribute('aria-label'), 'Jalon prêt à publier');
+      assert.equal(await atlas.locator('.strip-badge').count(), 1, 'the question badge stays');
+      if (shots) { fs.mkdirSync(shots, {recursive: true}); await page.screenshot({path: path.join(shots, `rack-${width}.png`)}); }
+    } else {
+      await page.evaluate(() => { location.hash = '#/pilotage'; }); await page.locator('.strip-release').waitFor(); // its folded group opens on its own
+      if (shots) { fs.mkdirSync(shots, {recursive: true}); await page.locator('.strip-release').scrollIntoViewIfNeeded(); await page.screenshot({path: path.join(shots, `rack-${width}.png`)}); }
+    }
+
+    await page.evaluate(() => { window.holdRead = true; }); await show('atlas');
+    await block.locator('.release-loading').waitFor(); await shot('loading');
+    await page.evaluate(() => { window.holdRead = false; releaseRead(); });
+    await say('Atlas 3.60 est prêt à publier'); await say('Rien ne sort tant que tu n’as pas validé.');
+    const area = block.getByRole('textbox', {name: 'Changelog, modifiable'});
+    // The agent's own text does not pause the minute refresh.
+    const before = await count('/overview'); await page.clock.fastForward(61000); await page.waitForFunction(n => calls.filter(c => c.startsWith('/overview')).length > n, before);
+    await shot('ready');
+    const goal = await page.locator('.goal').boundingBox(), control = await page.locator('.release-stage').boundingBox(), card = await block.boundingBox();
+    assert(goal.y + goal.height <= control.y && control.y + control.height <= card.y, 'goal, stage, milestone');
+
+    // A refused change is said and the control keeps the real stage.
+    await page.evaluate(() => { window.fail = true; });
+    await building.click(); await page.locator('.release-stage').getByRole('alert').filter({hasText: 'le brouillon a changé'}).waitFor();
+    assert(await withTesters.isChecked()); assert.equal(await undo.count(), 0);
+    await page.evaluate(() => { window.fail = false; }); await posted();
+    // Testers to building closes the pending milestone; Undo restores it.
+    await building.click(); await said.getByText('Jalon en attente fermé. Ceux qui suivent « stable » ne reçoivent rien de nouveau').waitFor();
+    await block.waitFor({state: 'detached'}); assert(await building.isChecked()); await full('stage-closed');
+    await undo.click(); await say('Atlas 3.60 est prêt à publier'); assert(await withTesters.isChecked()); assert.equal(await said.innerText(), '');
+    assert.deepEqual(await posted(), [{action: 'stage', body: {stage: 'building'}}, {action: 'stage', body: {stage: 'testers', restore: true}}]);
+
+    await area.fill('- Ma version\n- du changelog');
+    await page.evaluate(() => { window.fail = true; });
+    await click('Publier la 3.60 en stable'); await block.getByRole('alert').filter({hasText: 'le brouillon a changé'}).waitFor();
+    assert.equal(await area.inputValue(), '- Ma version\n- du changelog');
+    await page.evaluate(() => { window.fail = false; }); await posted();
+
+    await block.getByRole('button', {name: 'Publier la 3.60 en stable'}).dblclick();
+    await say('Publication en cours');
+    assert.deepEqual(await posted(), [{action: 'publish', body: {sha: 'abc123', changelog: '- Ma version\n- du changelog'}}]);
+    assert.equal(await block.locator('.release-steps li').count(), 3);
+    assert.equal(await block.getByRole('button').count(), 0);
+    assert(await building.isDisabled() && await withTesters.isDisabled());
+    await page.getByText('Publication en cours : le stade se change quand elle est finie.').waitFor(); await full('stage-locked');
+    await page.evaluate(() => { views.atlas.pending.steps = states('done', 'running', 'waiting'); });
+    await block.locator('.release-steps li.is-done').waitFor({timeout: 10000});
+    assert.notEqual(await block.locator('.is-running i').evaluate(n => getComputedStyle(n).animationName), 'none');
+    await shot('publishing');
+
+    await page.evaluate(() => Object.assign(views.atlas, {pending: {...views.atlas.pending, status: 'failed', steps: states('done', 'failed', 'waiting'), error: 'Le tag v3.60 existe déjà.', detail: 'fatal: tag v3.60 already exists on https://example.com/a-rather-long-repository-address/drive.git'}}));
+    await say('La publication a échoué'); await say('La branche stable n’a pas bougé.');
+    assert.equal(await block.locator('details').getAttribute('open'), null);
+    await shot('failed'); await block.locator('summary').click(); await fits();
+    await click('Réessayer'); await say('Publication en cours');
+    assert.equal((await posted())[0].body.changelog, '- Ma version\n- du changelog');
+
+    await page.evaluate(() => Object.assign(views.atlas, {pending: null, news: false, stable: '3.60', previous: '3.55', published: {version: '3.60', changelog: '- Ma version\n- du changelog', at: 0}}));
+    await say('La 3.60 est la version stable'); await say('Ceux qui ont choisi');
+    assert.equal(await block.locator('.release-published').innerText(), '- Ma version\n- du changelog');
+    await shot('published');
+    assert(!await building.isDisabled());
+    await click('Revenir à la 3.55'); await say('La 3.55 est de nouveau la version stable'); await say('La 3.60 reste dans main.');
+    assert.deepEqual(await posted(), [{action: 'back', body: {version: '3.55'}}]);
+    await shot('reverted');
+
+    await set('atlas', {back: null, news: true, stable: '3.55', pending: null});
+    await click('Préparer un jalon'); await say('Un agent rédige le jalon.'); await block.locator('.card-id').waitFor();
+    await click('Annuler ce jalon'); await block.getByRole('button', {name: 'Préparer un jalon'}).waitFor();
+    assert.deepEqual((await posted()).map(p => p.action), ['prepare', 'cancel']);
+
+    await page.evaluate(() => Object.assign(window, {draft: {status: 'ready', sha: 'def456', version: '3.60', changelog: '- Brouillon', tries: [], card: {board: 'default', task_id: 't_rel'}, steps: [], error: null, detail: null, remark: null}}));
+    await show('cedar'); await page.evaluate(() => { views.atlas.pending = draft; }); await show('atlas');
+    await click('Pas encore'); await say('Qu’est-ce qui manque ?');
+    assert((await block.getByRole('textbox').boundingBox()).height >= 120);
+    await click('Retour'); await click('Pas encore');
+    assert(await block.getByRole('button', {name: 'Envoyer à l’agent'}).isDisabled());
+    await block.getByRole('textbox').fill('Le bouton micro manque'); await shot('not-yet');
+    await click('Envoyer à l’agent'); await say('Ta remarque');
+    assert.deepEqual(await posted(), [{action: 'revise', body: {sha: 'def456', remark: 'Le bouton micro manque'}}]);
+    // The agent's new draft arrives with the next overview.
+    await page.evaluate(() => { views.atlas.pending = {...views.atlas.pending, status: 'ready', changelog: '- Brouillon corrigé'}; document.activeElement.blur(); });
+    await page.clock.fastForward(61000); await say('est prêt à publier');
+    assert.equal(await area.inputValue(), '- Brouillon corrigé');
+
+    await set('atlas', {error: 'Le dépôt est introuvable.'}); await say('Le dépôt est introuvable.');
+    await show('borealis'); await say('Rien de nouveau depuis la version stable.'); await shot('nothing-new');
+
+    // Building to testers from the keyboard, no stable version yet; then Undo, and the line leaves by itself.
+    await show('cedar'); await posted();
+    await building.focus(); await page.keyboard.press('ArrowRight');
+    await said.getByText('Rien n’est publié maintenant : la version stable ne bouge que quand tu publies un jalon.').waitFor();
+    assert(await withTesters.isChecked()); assert(await withTesters.evaluate(n => n === document.activeElement));
+    await withTesters.hover(); assert.notEqual(await fill(withTesters), await fill(building), 'hover keeps the current choice filled');
+    await say('pas encore de version stable'); await block.getByRole('button', {name: 'Préparer un jalon'}).waitFor();
+    assert.equal(await block.getByText('Rien de nouveau').count(), 0);
+    await full('stage');
+    await undo.click(); await block.waitFor({state: 'detached'}); assert(await building.isChecked());
+    assert.deepEqual(await posted(), [{action: 'stage', body: {stage: 'testers'}}, {action: 'stage', body: {stage: 'building', restore: true}}]);
+    await withTesters.click(); await undo.waitFor(); await page.clock.runFor(6500); await undo.waitFor({state: 'detached'});
+    await say('pas encore de version stable'); await shot('no-stable');
+    await building.click(); await said.getByText('Ceux qui suivent').waitFor();
+    assert.equal(await said.getByText('Jalon en attente fermé').count(), 0, 'nothing was pending');
+    await block.waitFor({state: 'detached'});
+    assert.deepEqual(errors, []); await context.close(); console.log('ok release ' + width);
+  }} finally { await browser.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

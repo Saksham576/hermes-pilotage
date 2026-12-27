@@ -410,3 +410,101 @@ MESSAGES['fr'].update({
     'desks_card_resume_body': '**À faire :** ouvre Pilotage, bloc « File », puis choisis « Reprendre ».\n\n'
                               'Les postes sont bloqués et plus aucune carte ne tourne. Rien de nouveau ne démarre tant que tu ne reprends pas.\n\n'
                               'Répondre ici ne relance rien. Cette carte se range toute seule quand les cartes reprennent.'})
+
+MESSAGES['en'].update({
+    'release_busy': 'A release action is running on this project; try again when it ends.',
+    'release_building': 'The project is back in construction: the milestone is closed.',
+    'release_no_draft': 'No milestone is waiting for a draft; pass --commit to propose one.',
+    'release_empty_changelog': 'The changelog is empty.',
+    'release_no_repo': 'The project folder is not a Git repository with an origin remote.',
+    'release_unreachable': 'The origin repository cannot be read.',
+    'release_unknown_commit': 'Unknown commit.',
+    'release_not_pushed': 'The commit is not on any branch of origin; push it first.',
+    'release_not_contained': 'The commit does not contain the current stable version; start the fix from {base} or merge it back first.',
+    'release_released': 'This commit is already the stable version.',
+    'release_no_test': 'pilotage.json has no release.test command at this commit.',
+    'release_need_version': 'Give a version with --version.',
+    'release_version_differs': 'The version differs from the one written in the repository.',
+    'release_bad_version': 'Invalid version.',
+    'release_tag_taken': 'The tag v{version} already exists on another commit; bump the version.',
+    'release_tests': 'The tests failed.',
+    'release_release': 'The tag or the release notes could not be published.',
+    'release_stable': 'The stable branch could not be moved.',
+    'release_outside': 'The stable branch was changed outside Pilotage.',
+    'release_interrupted': 'The publication was interrupted.',
+    'release_nothing_new': 'Nothing new since the stable version.',
+    'release_changed': 'The milestone changed; refresh the page.',
+    'release_remark_empty': 'Say what is missing.',
+    'release_card_title': 'Draft the milestone for {name}',
+    'release_card_body': '''**Next action:** read `git -C "{folder}" log {range}`.
+
+**Outcome:** a changelog and a list of things to try, written for testers in English: short plain lines on what changes for them. No commit ids, no jargon.
+
+**Steps:**
+1. Commit {sha} must have `release.test` in pilotage.json. If it does not, add it, merge it into {branch} and pass `--commit`.
+2. Write the changelog to a temporary file outside the repository, then submit with exactly:
+`hermes -p {profile} pilotage draft {slug} --changelog-file <file> --try "…" --try "…" [--commit <sha>]`
+
+Never publish, tag or move stable. If the command says the project is back in construction, complete this card saying so.''',
+    'release_card_base': '''If commit {sha} does not contain the released version {base}, first merge {base} into {branch} and pass `--commit`.
+
+**Urgent fix:** branch from {base} (the released commit, not origin/stable), fix, bump the version, push, pass `--commit`; after publication merge that branch back into {branch}.''',
+    'release_card_revise': '''**Remark from {owner}:**
+
+{remark}
+
+**Previous changelog:**
+
+{changelog}
+
+If the remark needs code, make it first, push it to {branch} and pass `--commit`.''',
+})
+
+MESSAGES['fr'].update({
+    'release_busy': 'Une action de publication est en cours sur ce projet ; réessaie quand elle est finie.',
+    'release_building': 'Le projet est repassé en construction : le jalon est fermé.',
+    'release_no_draft': 'Aucun jalon n’attend de brouillon ; ajoute --commit pour en proposer un.',
+    'release_empty_changelog': 'Le changelog est vide.',
+    'release_no_repo': 'Le dossier du projet n’est pas un dépôt Git avec un distant origin.',
+    'release_unreachable': 'Le dépôt origin est injoignable.',
+    'release_unknown_commit': 'Commit inconnu.',
+    'release_not_pushed': 'Le commit n’est sur aucune branche d’origin ; pousse-le d’abord.',
+    'release_not_contained': 'Le commit ne contient pas la version stable actuelle ; pars de {base} pour le correctif, ou réintègre-la d’abord.',
+    'release_released': 'Ce commit est déjà la version stable.',
+    'release_no_test': 'pilotage.json n’a pas de commande release.test à ce commit.',
+    'release_need_version': 'Indique une version avec --version.',
+    'release_version_differs': 'La version diffère de celle écrite dans le dépôt.',
+    'release_bad_version': 'Version invalide.',
+    'release_tag_taken': 'Le tag v{version} existe déjà sur un autre commit ; monte la version.',
+    'release_tests': 'Les tests ont échoué.',
+    'release_release': 'Le tag ou les notes de version n’ont pas pu être publiés.',
+    'release_stable': 'La branche stable n’a pas pu être avancée.',
+    'release_outside': 'La branche stable a été modifiée hors de Pilotage.',
+    'release_interrupted': 'La publication a été interrompue.',
+    'release_nothing_new': 'Rien de nouveau depuis la version stable.',
+    'release_changed': 'Le jalon a changé ; actualise la page.',
+    'release_remark_empty': 'Dis ce qui manque.',
+    'release_card_title': 'Rédiger le jalon de {name}',
+    'release_card_body': '''**Next action:** lire `git -C "{folder}" log {range}`.
+
+**Outcome:** un changelog et une liste de choses à essayer, écrits en français pour les testeurs : des lignes courtes et simples sur ce qui change pour eux. Ni identifiant de commit, ni jargon.
+
+**Steps:**
+1. Le commit {sha} doit avoir `release.test` dans pilotage.json. Sinon, l’ajouter, le fusionner dans {branch} et passer `--commit`.
+2. Écrire le changelog dans un fichier temporaire hors du dépôt, puis envoyer avec exactement :
+`hermes -p {profile} pilotage draft {slug} --changelog-file <fichier> --try "…" --try "…" [--commit <sha>]`
+
+Ne jamais publier, taguer ni déplacer stable. Si la commande dit que le projet est repassé en construction, terminer cette carte en le disant.''',
+    'release_card_base': '''Si le commit {sha} ne contient pas la version publiée {base}, fusionner d’abord {base} dans {branch} et passer `--commit`.
+
+**Correctif urgent :** partir de {base} (le commit publié, pas origin/stable), corriger, monter la version, pousser, passer `--commit` ; après publication, réintégrer cette branche dans {branch}.''',
+    'release_card_revise': '''**Remarque de {owner} :**
+
+{remark}
+
+**Changelog précédent :**
+
+{changelog}
+
+Si la remarque demande du code, le faire d’abord, le pousser sur {branch} et passer `--commit`.''',
+})

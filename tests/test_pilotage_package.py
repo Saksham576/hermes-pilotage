@@ -91,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.61.0'
+    assert version == '3.62.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -874,7 +874,7 @@ def test_shipped_python_stays_on_the_public_plugin_api():
         if path.name != 'pilotage_config.py':
             assert not re.search(r"(environ|getenv)[^\n]*HERMES_HOME", text), path.name
         popen += [path.name] * text.count('Popen(')
-    assert popen == ['pilotage_indicators.py']
+    assert sorted(popen) == ['pilotage_indicators.py', 'pilotage_release.py']
 
 
 def test_page_asks_for_a_sync_through_the_plugin_request():

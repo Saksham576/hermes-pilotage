@@ -1,0 +1,396 @@
+"""Milestone state and safe, fast-forward-only Git operations."""
+import contextlib
+import json
+import os
+import re
+import signal
+import subprocess
+import tempfile
+import tomllib
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pilotage_lock
+import pilotage_store
+from pilotage_messages import MESSAGES
+
+STEPS = ('tests', 'release', 'stable')
+
+
+def message(key, language='en', **params):
+    return MESSAGES.get(language, MESSAGES['en'])['release_' + key].format(**params)
+
+
+class ReleaseError(ValueError):
+    """A refusal or failure: `key` names a translated message, `detail` is the raw output."""
+
+    def __init__(self, key, detail=None, **params):
+        self.key, self.detail, self.params = key, detail, params
+        super().__init__(message(key, **params) + (f'\n{detail}' if detail else ''))
+
+
+def _path(directory, slug):
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]*', slug):
+        raise ValueError('invalid project')
+    return Path(directory) / 'releases.json'
+
+
+def _default():
+    return {'stage': 'building', 'folder': '', 'pending': None, 'history': [], 'stable_commit': None, 'last': None}
+
+
+def read_all(directory):
+    try:
+        return json.loads(pilotage_lock.read_text(Path(directory) / 'releases.json'))
+    except FileNotFoundError:
+        return {}
+
+
+def read(directory, slug):
+    _path(directory, slug)
+    state = read_all(directory).get(slug) or _default()
+    if (state.get('pending') or {}).get('status') == 'publishing':
+        # A publication holds the project lock from start to end: a free lock means its process died.
+        def died(s):
+            p = s.get('pending')
+            if p and p['status'] == 'publishing':
+                steps = {k: 'failed' if v == 'running' else v for k, v in p.get('steps', {}).items()}
+                p.update(status='failed', error='interrupted', error_args={}, detail=None, steps=steps)
+        with contextlib.suppress(ReleaseError), project_lock(directory, slug):
+            state = update(directory, slug, died)
+    return state
+
+
+def update(directory, slug, change):
+    path = _path(directory, slug)
+    with pilotage_store.lock(path):
+        data = read_all(directory)
+        state = data.setdefault(slug, _default())
+        change(state)
+        pilotage_store.write(path, data)
+        return state
+
+
+@contextlib.contextmanager
+def project_lock(directory, slug):
+    _path(directory, slug)
+    Path(directory).mkdir(parents=True, exist_ok=True)
+    with open(Path(directory) / f'release-{slug}.lock', 'a') as stream:
+        lock = pilotage_lock.locked(stream, nonblocking=True)
+        try:
+            lock.__enter__()
+        except BlockingIOError:
+            raise ReleaseError('busy') from None
+        try:
+            yield
+        finally:
+            lock.__exit__(None, None, None)
+
+
+def _run(args, cwd, *, check=True, input=None, timeout=120):
+    env = dict(os.environ, GIT_TERMINAL_PROMPT='0', GH_PROMPT_DISABLED='1')
+    result = subprocess.run(args, cwd=cwd, input=input, encoding='utf-8', errors='replace', stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, timeout=timeout, env=env)
+    if check and result.returncode:
+        # A remote URL may carry a token, and this text reaches the page.
+        raise ValueError(re.sub(r'://[^/\s]+@', '://', (result.stderr or result.stdout).strip()) or 'git command failed')
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def git(folder, *args, **kwargs):
+    return _run(['git', *args], folder, **kwargs)
+
+
+def fetch(folder, online=True):
+    """Default branch, its head and origin/stable; `online=False` reads what the last fetch left."""
+    try:
+        if not folder or not Path(folder).is_dir() or git(folder, 'remote', 'get-url', 'origin', check=False) is None:
+            raise ReleaseError('no_repo')
+        if online:
+            git(folder, 'fetch', '--no-tags', 'origin', '+refs/heads/*:refs/remotes/origin/*')
+            head = git(folder, 'ls-remote', '--symref', 'origin', 'HEAD')
+            match = re.search(r'^ref: refs/heads/(.+)\s+HEAD$', head, re.M)
+            branch = match.group(1) if match else 'main'
+            git(folder, 'remote', 'set-head', 'origin', branch, check=False)
+        else:
+            ref = git(folder, 'symbolic-ref', 'refs/remotes/origin/HEAD', check=False)
+            branch = (ref or 'refs/remotes/origin/main').removeprefix('refs/remotes/origin/')
+        sha = git(folder, 'rev-parse', '--verify', f'refs/remotes/origin/{branch}^{{commit}}')
+        stable = git(folder, 'rev-parse', '--verify', 'refs/remotes/origin/stable^{commit}', check=False)
+    except ReleaseError:
+        raise
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise ReleaseError('unreachable', str(exc)) from exc
+    return branch, sha, stable
+
+
+def ancestor(folder, old, new):
+    return git(folder, 'merge-base', '--is-ancestor', old, new, check=False) is not None
+
+
+def tree(folder, ref):
+    return git(folder, 'rev-parse', f'{ref}^{{tree}}')
+
+
+def show(folder, ref, name):
+    return git(folder, 'show', f'{ref}:{name}', check=False)
+
+
+def version_at(folder, ref):
+    text = show(folder, ref, 'plugin.yaml')
+    match = re.search(r'^version:\s*[\"\']?([^\s\"\']+)', text or '', re.M)
+    if match:
+        return match.group(1)
+    text = show(folder, ref, 'package.json')
+    if text:
+        try:
+            value = json.loads(text).get('version')
+            if isinstance(value, str):
+                return value
+        except (ValueError, AttributeError):
+            pass
+    for name, section in (('pyproject.toml', 'project'), ('Cargo.toml', 'package')):
+        text = show(folder, ref, name)
+        if text:
+            try:
+                value = tomllib.loads(text).get(section, {}).get('version')
+                if isinstance(value, str):
+                    return value
+            except (ValueError, AttributeError):
+                pass
+    return show(folder, ref, 'VERSION') or None
+
+
+def test_command(folder, ref):
+    try:
+        value = json.loads(show(folder, ref, 'pilotage.json') or '{}').get('release', {}).get('test')
+    except (ValueError, AttributeError):
+        value = None
+    if not isinstance(value, str) or not value.strip():
+        raise ReleaseError('no_test')
+    return value
+
+
+def remote_tag(folder, version):
+    if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]*', version):
+        raise ReleaseError('bad_version')
+    tag = 'v' + version
+    lines = git(folder, 'ls-remote', 'origin', f'refs/tags/{tag}', f'refs/tags/{tag}^{{}}')
+    refs = dict(line.split('\t', 1)[::-1] for line in lines.splitlines())
+    return refs.get(f'refs/tags/{tag}^{{}}') or refs.get(f'refs/tags/{tag}')
+
+
+def _free_tag(folder, version, sha):
+    tagged = remote_tag(folder, version)
+    if tagged and tagged != sha:
+        raise ReleaseError('tag_taken', version=version)
+    return tagged
+
+
+def released(state, stable):
+    """The commit testers run: what Pilotage released when stable is still where it left it."""
+    if stable and stable == state.get('stable_commit'):
+        return state['history'][-1]['sha']
+    return stable
+
+
+def _eligible(folder, sha, state, stable):
+    if not git(folder, 'for-each-ref', '--count=1', '--contains', sha, 'refs/remotes/origin/'):
+        raise ReleaseError('not_pushed')
+    base = released(state, stable)
+    if base == sha:
+        raise ReleaseError('released')
+    if base and not ancestor(folder, base, sha):
+        raise ReleaseError('not_contained', base=base[:7])
+
+
+def draft(directory, slug, changelog, tries=(), commit=None, version=None):
+    with project_lock(directory, slug):
+        state = read(directory, slug)
+        pending = state.get('pending')
+        if state['stage'] != 'testers':
+            raise ReleaseError('building')
+        if not pending and not commit:
+            raise ReleaseError('no_draft')
+        if not changelog.strip():
+            raise ReleaseError('empty_changelog')
+        folder = state['folder']
+        _, _, stable = fetch(folder)
+        sha = git(folder, 'rev-parse', '--verify', f'{commit or pending["sha"]}^{{commit}}', check=False)
+        if not sha:
+            raise ReleaseError('unknown_commit')
+        _eligible(folder, sha, state, stable)
+        test_command(folder, sha)
+        manifest = version_at(folder, sha)
+        if manifest and version and manifest != version:
+            raise ReleaseError('version_differs')
+        if not manifest and not version and state['history']:
+            match = re.fullmatch(r'(\d+)\.(\d+)\.\d+', state['history'][-1]['version'])
+            if not match:
+                raise ReleaseError('need_version')
+            major, minor = int(match[1]), int(match[2])
+            while True:  # after going back, the next numbers are already tagged
+                minor += 1
+                version = f'{major}.{minor}.0'
+                if remote_tag(folder, version) in (None, sha):
+                    break
+        version = manifest or version or '0.1.0'
+        _free_tag(folder, version, sha)
+        def save(s):
+            s['pending'] = {'card': None, 'remark': None, **(s.get('pending') or {}),
+                            'sha': sha, 'version': version, 'changelog': changelog, 'tries': list(tries),
+                            'status': 'ready', 'steps': {}, 'error': None, 'error_args': {}, 'detail': None}
+        return update(directory, slug, save)
+
+
+def set_stage(directory, slug, stage, folder, restore=False):
+    """Switch stage without touching Git. Leaving testers closes the milestone; `restore` undoes that."""
+    with project_lock(directory, slug):
+        def change(s):
+            if stage != s['stage']:
+                if stage == 'building':
+                    s.update(closed=s.get('pending'), pending=None, last=None)
+                else:
+                    if restore and s.get('closed'):
+                        s['pending'] = s['closed']
+                    s['closed'] = None
+            s.update(stage=stage, folder=folder)
+        return update(directory, slug, change)
+
+
+def _test(command, folder, home):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('HERMES_', 'PILOTAGE_')) and k != 'PYTHONPATH'
+           and not re.search(r'KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL', k, re.I)}
+    env.update(HERMES_HOME=home, GIT_TERMINAL_PROMPT='0')
+    with tempfile.TemporaryFile(mode='w+t', encoding='utf-8', errors='replace') as output:
+        process = subprocess.Popen(command, cwd=folder, shell=True, env=env, stdout=output,
+                                   stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            code = process.wait(timeout=1800)
+        except subprocess.TimeoutExpired:
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(process.pid)], capture_output=True)
+            else:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+            code = -1
+        output.seek(0)
+        detail = ''.join(output.readlines()[-20:])[-8000:]
+        if code:
+            raise ValueError(detail or f'exit status {code}')
+
+
+def _clone(folder, directory):
+    """A throwaway clone that reaches the same origin, so nothing is created in the project's folder."""
+    git(folder, 'clone', '--shared', '--no-checkout', folder, directory)
+    urls = []
+    for extra in ((), ('--push',)):
+        url = git(folder, 'remote', 'get-url', *extra, 'origin')
+        local = Path(folder) / url  # a relative path is relative to the project's folder
+        urls.append(str(local.resolve()) if local.exists() else url)
+        git(directory, 'remote', 'set-url', *extra, 'origin', urls[-1])
+    for key in ('user.name', 'user.email', 'core.sshCommand'):
+        value = git(folder, 'config', '--get', key, check=False)
+        if value:
+            git(directory, 'config', key, value)
+    return urls[0]
+
+
+def _landed(folder, state, stable, sha):
+    """True when an earlier run moved stable to this commit but died before recording it."""
+    if not stable or stable == state.get('stable_commit'):
+        return False
+    if stable == sha:
+        return True
+    parents = git(folder, 'rev-list', '--parents', '-n', '1', stable).split()[1:]
+    return parents[1:] == [sha] and tree(folder, stable) == tree(folder, sha)
+
+
+def publish(directory, slug):
+    """Publish the pending milestone while the caller owns the project lock."""
+    state = read(directory, slug)
+    steps, step, error = {}, 'tests', 'unreachable'
+    def mark(**values):
+        update(directory, slug, lambda s: s['pending'].update(values))
+    def progress(key, value):
+        steps[key] = value
+        mark(steps=dict(steps))
+    mark(status='publishing', steps={}, error=None, error_args={}, detail=None)
+    try:
+        pending, folder = state['pending'], state['folder']
+        sha, version = pending['sha'], pending['version']
+        progress(step, 'running')
+        _, _, stable = fetch(folder)
+        landed = _landed(folder, state, stable, sha)
+        if not landed:
+            _eligible(folder, sha, state, stable)
+        tagged = _free_tag(folder, version, sha)
+        command = test_command(folder, sha)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+            clone, home, notes = (str(Path(temp) / name) for name in ('repo', 'home', 'notes'))
+            origin = _clone(folder, clone)
+            git(clone, 'checkout', '--detach', sha)
+            Path(home).mkdir()
+            error = 'tests'
+            _test(command, clone, home)
+            progress(step, 'done')
+            step = error = 'release'
+            progress(step, 'running')
+            Path(notes).write_text(pending['changelog'], encoding='utf-8')
+            tag = 'v' + version
+            if not tagged:
+                # -f: the clone may carry a local tag that origin does not have.
+                git(clone, 'tag', '-f', '-a', tag, sha, '--cleanup=verbatim', '-F', notes)
+                git(clone, 'push', 'origin', 'refs/tags/' + tag)
+            if 'github.com' in origin.lower():
+                if _run(['gh', 'release', 'view', tag], clone, check=False) is None:
+                    _run(['gh', 'release', 'create', tag, '--verify-tag', '--title', tag, '--notes-file', notes], clone)
+                else:
+                    _run(['gh', 'release', 'edit', tag, '--notes-file', notes], clone)
+            progress(step, 'done')
+            step = error = 'stable'
+            progress(step, 'running')
+            target = stable if landed else sha
+            if not landed:
+                if stable and not ancestor(folder, stable, sha):
+                    target = git(clone, 'commit-tree', tree(clone, sha), '-p', stable, '-p', sha, input=f'Publish v{version}\n')
+                git(clone, 'push', 'origin', f'{target}:refs/heads/stable')
+            def finish(s):
+                if not landed and stable and stable != s.get('stable_commit'):
+                    s['history'].append({'version': version_at(folder, stable) or stable[:7], 'sha': stable, 'at': None, 'changelog': ''})
+                s['history'].append({'version': version, 'sha': sha, 'at': datetime.now(timezone.utc).isoformat(), 'changelog': pending['changelog']})
+                s.update(stable_commit=target, pending=None, last={'kind': 'published'})
+            update(directory, slug, finish)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        steps[step] = 'failed'
+        mark(status='failed', steps=steps, error=getattr(exc, 'key', error), error_args=getattr(exc, 'params', {}),
+             detail=getattr(exc, 'detail', str(exc)))
+    return read(directory, slug)
+
+
+def back(directory, slug, version):
+    """Return stable to the release before the current one. `version` names that target, so a repeated click does nothing."""
+    with project_lock(directory, slug):
+        state = read(directory, slug)
+        history = state['history']
+        if state['stage'] != 'testers':
+            raise ReleaseError('building')
+        if len(history) < 2 or history[-2]['version'] != version:
+            return state
+        folder = state['folder']
+        _, _, stable = fetch(folder)
+        if not stable or stable != state.get('stable_commit'):
+            raise ReleaseError('outside')
+        current, previous = history[-1]['version'], history[-2]
+        try:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+                clone = str(Path(temp) / 'repo')
+                _clone(folder, clone)
+                target = git(clone, 'commit-tree', tree(clone, previous['sha']), '-p', stable, input=f'Back to v{version}\n')
+                git(clone, 'push', 'origin', f'{target}:refs/heads/stable')
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            raise ReleaseError('stable', str(exc)) from exc
+        def finish(s):
+            s['history'].pop()
+            s.update(stable_commit=target, last={'kind': 'back', 'from': current, 'to': version})
+        return update(directory, slug, finish)

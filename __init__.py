@@ -1,9 +1,11 @@
 """Pilotage's Hermes SDK declarations."""
 import importlib.util
+import subprocess
 from pathlib import Path
 
 from hermes_sdk import Plugin, approval, input, terminal, turn
 from hermes_sdk.hooks import AddContext, ReplaceOutput
+from hermes_sdk.commands import CliArgument, CliResult
 
 
 def _load(name, relative):
@@ -69,3 +71,41 @@ def communications_sync(ctx, params):
 @plugin.idle_task('buffer-sync', interval_hours=1, min_idle_hours=0, first_run='immediate')
 def buffer_idle(services, run):
     return sync.idle(services)
+
+
+def _release():
+    import sys
+    path = str(Path(__file__).resolve().parent / 'dashboard')
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    return _load('release', 'dashboard/pilotage_release.py')
+
+
+def _refusal(exc):
+    key = getattr(exc, 'key', None)
+    if not key:
+        return CliResult(str(exc), 1)
+    text = _release().message(key, sync._config.load_config()[0]['language'], **exc.params)
+    return CliResult(text + (f'\n{exc.detail}' if exc.detail else ''), 1)
+
+
+@plugin.cli_command('pilotage stage', arguments=(CliArgument('slug'),))
+def release_stage(ctx, args):
+    try:
+        return _release().read(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'])['stage']
+    except (OSError, ValueError) as exc:
+        return _refusal(exc)
+
+
+@plugin.cli_command('pilotage draft', arguments=(CliArgument('slug'), CliArgument('--changelog-file'),
+    CliArgument('--try', repeat=True), CliArgument('--commit'), CliArgument('--version')))
+def release_draft(ctx, args):
+    try:
+        if not args.get('changelog_file'):
+            raise ValueError('--changelog-file is required')
+        changelog = Path(args['changelog_file']).read_text(encoding='utf-8')
+        state = _release().draft(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'], changelog,
+                                 args.get('try') or (), args.get('commit'), args.get('version'))
+        return f"Draft ready: {state['pending']['version']}"
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return _refusal(exc)

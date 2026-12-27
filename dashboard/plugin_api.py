@@ -5,7 +5,7 @@ import importlib.util
 import json
 import logging
 from functools import lru_cache
-from threading import RLock
+from threading import RLock, Thread
 import os
 import re
 import sys
@@ -77,6 +77,7 @@ import pilotage_models
 import pilotage_load
 import pilotage_restart
 import pilotage_store
+import pilotage_release
 pilotage_config.host_home = pilotage_events._paths.host_home = get_hermes_home
 pilotage_config.host_data_dir = lambda: plugin_data_dir('pilotage')
 pilotage_indicators.store_path = lambda home: store_location(profile_scope(home=home))
@@ -466,6 +467,9 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             logos = project_logos()
     else:
         projects, aside, logos = [], {}, {}
+    milestones = safely(lambda: pilotage_release.read_all(release_dir()), {})
+    releases = {p.slug: {'ready': (milestones[p.slug].get('pending') or {}).get('status') == 'ready'}
+                for p in projects if milestones.get(p.slug, {}).get('stage') == 'testers'}
     groups = {p.id: [] for p in projects}
     aside_waiting = {}
     asks, triage, unassigned, boards = [], [], [], {}
@@ -540,7 +544,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             (big if big and big[-1][1]['id'] == p.id else others)[-1][1]['changes'] = changes(items, last_visit)
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
-    return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'counts':counts, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'boards':boards, 'profiles':list_profile_names(),
+    return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'counts':counts, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'releases':releases, 'boards':boards, 'profiles':list_profile_names(),
             'projects':sorted(({'id':p.id, 'slug':p.slug, 'name':p.name, 'path':primary_folder(p), 'logo':logos.get(p.id, {}).get('v')} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
@@ -862,6 +866,222 @@ def project_board(project):
 def project_detail(slug: str):
     p = project_ro(slug)
     return {'slug': p.slug, 'name': p.name, 'objective': project_goal(readme_text(primary_folder(p)))}
+
+
+# Milestones: what waits on the default branch reaches `stable` only when the owner publishes it.
+_release_start = RLock()  # a second Publish click waits until the first one says « publishing »
+
+
+def release_dir():
+    return pilotage_config.shared_dir()
+
+
+def release_refused(exc):
+    return HTTPException(409, _tr('release_' + exc.key, **exc.params))
+
+
+def release_view(slug, folder):
+    state = pilotage_release.read(release_dir(), slug)
+    if state['stage'] != 'testers':
+        return {'stage': 'building'}
+    pending, history, last = state.get('pending'), state['history'], state.get('last') or {}
+    view = {'stage': 'testers', 'error': None, 'branch': None, 'main': None, 'stable': None, 'news': False, 'pending': None,
+            'previous': history[-2]['version'] if len(history) > 1 else None,
+            'published': {k: history[-1][k] for k in ('version', 'changelog', 'at')} if last.get('kind') == 'published' else None,
+            'back': {'from': last['from'], 'to': last['to']} if last.get('kind') == 'back' else None}
+    if pending:
+        steps = pending.get('steps') or {}
+        view['pending'] = {**{k: pending.get(k) for k in ('status', 'sha', 'version', 'changelog', 'card', 'detail', 'remark')},
+                           'tries': pending.get('tries') or [],
+                           'steps': [{'key': k, 'state': steps.get(k, 'waiting')} for k in pilotage_release.STEPS],
+                           'error': _tr('release_' + pending['error'], **pending.get('error_args') or {}) if pending.get('error') else None}
+    try:
+        # No fetch while publishing: it would compete with the publication for the same refs.
+        branch, sha, stable = pilotage_release.fetch(folder, online=not pending or pending['status'] != 'publishing')
+        view.update(branch=branch, main=pilotage_release.version_at(folder, sha) or sha[:7],
+                    news=not stable or pilotage_release.tree(folder, sha) != pilotage_release.tree(folder, stable))
+        if stable:
+            view['stable'] = (history[-1]['version'] if stable == state.get('stable_commit')
+                              else pilotage_release.version_at(folder, stable) or stable[:7])
+    except pilotage_release.ReleaseError as exc:
+        view['error'] = _tr('release_' + exc.key, **exc.params)
+    return view
+
+
+def release_card(p, state, sha, branch, stable, number, remark=None):
+    """The card asking an agent to write the milestone; `number` grows with every card of the project."""
+    folder, home = primary_folder(p), Path(get_hermes_home())
+    profile = home.name if home.parent.name == 'profiles' else 'default'
+    base = pilotage_release.released(state, stable)
+    values = dict(folder=folder, sha=sha[:12], branch=branch, slug=p.slug, profile=profile,
+                  base=base[:12] if base else '', range=f'{base[:12]}..{sha[:12]}' if base else f'-30 {sha[:12]}')
+    parts = [_tr('release_card_body', **values)]
+    if base:
+        parts.append(_tr('release_card_base', **values))
+    if remark:
+        quote = lambda text: '\n'.join('> ' + s for s in text.splitlines())
+        parts.append(_tr('release_card_revise', owner=config()['owner']['name'], remark=quote(remark),
+                         changelog=quote(state['pending']['changelog']), branch=branch))
+    board, assignee = project_board(p), config()['requests']['assignee']
+    worktree = workspace_path(p, 'milestone')  # the agent may have to commit: a Git card, like any project card
+    with kbc.connect_closing(board=board) as conn:
+        tid = kb.create_task(conn, title=_tr('release_card_title', name=p.name), body='\n\n'.join(parts), assignee=assignee,
+                             triage=not assignee, created_by=config()['owner']['name'],
+                             workspace_kind='worktree' if worktree else None, workspace_path=worktree,
+                             board=board, project_id=p.id, idempotency_key=f'pilotage-release:{p.slug}:{sha}:{number}')
+    return {'board': board, 'task_id': tid}
+
+
+class ReleaseStage(BaseModel):
+    stage: Literal['building', 'testers']
+    restore: bool = False
+
+
+class ReleasePublish(BaseModel):
+    sha: str
+    changelog: str = Field(max_length=20000)
+
+
+class ReleaseRevise(BaseModel):
+    sha: str
+    remark: str = Field(max_length=5000)
+
+
+class ReleaseBack(BaseModel):
+    version: str
+
+
+@router.get('/projects/{slug}/release')
+def release_read(slug: str):
+    return release_view(slug, primary_folder(project_ro(slug)))
+
+
+@router.post('/projects/{slug}/release/stage')
+def release_stage(slug: str, b: ReleaseStage):
+    folder = primary_folder(project_ro(slug))
+    try:
+        pilotage_release.set_stage(release_dir(), slug, b.stage, folder, b.restore)
+    except pilotage_release.ReleaseError as exc:
+        raise release_refused(exc)
+    return release_view(slug, folder)
+
+
+@router.post('/projects/{slug}/release/prepare')
+def release_prepare(slug: str):
+    p = project_ro(slug)
+    folder, directory = primary_folder(p), release_dir()
+    state = pilotage_release.read(directory, slug)
+    if state['stage'] != 'testers':
+        raise HTTPException(409, _tr('release_building'))
+    if not state.get('pending'):
+        try:
+            with pilotage_release.project_lock(directory, slug):
+                state = pilotage_release.read(directory, slug)
+                if state['stage'] == 'testers' and not state.get('pending'):
+                    branch, sha, stable = pilotage_release.fetch(folder)
+                    if stable and pilotage_release.tree(folder, sha) == pilotage_release.tree(folder, stable):
+                        raise HTTPException(409, _tr('release_nothing_new'))
+                    number = state.get('round', 0) + 1
+                    pending = {'status': 'drafting', 'sha': sha, 'version': pilotage_release.version_at(folder, sha),
+                               'changelog': '', 'tries': [], 'remark': None,
+                               'card': release_card(p, state, sha, branch, stable, number)}
+                    pilotage_release.update(directory, slug, lambda s: s.update(folder=folder, round=number, pending=pending))
+        except pilotage_release.ReleaseError as exc:
+            raise release_refused(exc)
+    return release_view(slug, folder)
+
+
+@router.post('/projects/{slug}/release/revise')
+def release_revise(slug: str, b: ReleaseRevise):
+    remark = b.remark.strip()
+    if not remark:
+        raise HTTPException(400, _tr('release_remark_empty'))
+    p = project_ro(slug)
+    folder, directory = primary_folder(p), release_dir()
+    try:
+        with pilotage_release.project_lock(directory, slug):
+            state = pilotage_release.read(directory, slug)
+            pending = state.get('pending')
+            if state['stage'] != 'testers' or not pending or pending['sha'] != b.sha:
+                raise HTTPException(409, _tr('release_changed'))
+            branch, _, stable = pilotage_release.fetch(folder)
+            number = state.get('round', 0) + 1
+            card = release_card(p, state, pending['sha'], branch, stable, number, remark)
+            def change(s):
+                s.update(folder=folder, round=number)
+                s['pending'].update(status='drafting', remark=remark, card=card, steps={}, error=None, error_args={}, detail=None)
+            pilotage_release.update(directory, slug, change)
+    except pilotage_release.ReleaseError as exc:
+        raise release_refused(exc)
+    return release_view(slug, folder)
+
+
+@router.post('/projects/{slug}/release/cancel')
+def release_cancel(slug: str):
+    folder, directory = primary_folder(project_ro(slug)), release_dir()
+    try:
+        with pilotage_release.project_lock(directory, slug):
+            card = (pilotage_release.read(directory, slug).get('pending') or {}).get('card')
+            if card and card['board'] in {x['slug'] for x in kb.list_boards(include_archived=False)}:
+                with kbc.connect_closing(board=card['board']) as conn:
+                    task = kb.get_task(conn, card['task_id'])
+                    if task and task.status != 'running':
+                        kb.archive_task(conn, task.id)
+            pilotage_release.update(directory, slug, lambda s: s.update(pending=None))
+    except pilotage_release.ReleaseError as exc:
+        raise release_refused(exc)
+    return release_view(slug, folder)
+
+
+@router.post('/projects/{slug}/release/publish')
+def release_publish(slug: str, b: ReleasePublish):
+    folder, directory = primary_folder(project_ro(slug)), release_dir()
+    if not b.changelog.strip():
+        raise HTTPException(400, _tr('release_empty_changelog'))
+    with _release_start:
+        held = pilotage_release.project_lock(directory, slug)
+        try:
+            held.__enter__()
+        except pilotage_release.ReleaseError as exc:
+            if (pilotage_release.read(directory, slug).get('pending') or {}).get('status') == 'publishing':
+                return release_view(slug, folder)
+            raise release_refused(exc)
+
+        def run():
+            try:
+                pilotage_release.publish(directory, slug)
+            finally:
+                held.__exit__(None, None, None)
+
+        started = False
+        try:
+            state = pilotage_release.read(directory, slug)
+            pending = state.get('pending')
+            # Under our lock a « publishing » left on disk belongs to a dead run.
+            if state['stage'] != 'testers' or not pending or pending['sha'] != b.sha or pending['status'] == 'drafting':
+                raise HTTPException(409, _tr('release_changed'))
+
+            def start(s):
+                s['folder'] = folder
+                s['pending'].update(changelog=b.changelog, status='publishing', steps={}, error=None, error_args={}, detail=None)
+
+            pilotage_release.update(directory, slug, start)
+            Thread(target=run, daemon=True).start()
+            started = True
+        finally:
+            if not started:
+                held.__exit__(None, None, None)
+    return release_view(slug, folder)
+
+
+@router.post('/projects/{slug}/release/back')
+def release_back(slug: str, b: ReleaseBack):
+    folder, directory = primary_folder(project_ro(slug)), release_dir()
+    try:
+        pilotage_release.back(directory, slug, b.version)
+    except pilotage_release.ReleaseError as exc:
+        raise release_refused(exc)
+    return release_view(slug, folder)
 
 
 class NewCard(BaseModel):

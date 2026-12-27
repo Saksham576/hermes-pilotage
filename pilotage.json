@@ -1,0 +1,1 @@
+{"release": {"test": "\"$HOME/.hermes/hermes-agent/venv/bin/python\" -m pytest -q tests"}}

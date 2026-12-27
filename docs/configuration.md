@@ -158,6 +158,18 @@ Help teams organize their work.
 Reach 50 active teams by March 2027.
 ```
 
+## Milestone tests
+
+A project that publishes [milestones](features.md#milestones) names its test command in `pilotage.json` at the root of its repository, committed with the code it tests:
+
+```json
+{"release": {"test": "npm ci && npm test"}}
+```
+
+Pilotage runs it through the shell (`cmd.exe` on Windows) in a fresh clone of the published commit, so it must install what it needs. It fails on a non-zero exit or after 30 minutes. It does not receive `HERMES_*`, `PILOTAGE_*` or variables whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIAL`, and gets a temporary `HERMES_HOME`. The last 20 lines of its output are shown on the page when it fails.
+
+The milestone card goes to `requests.assignee` (in triage when unset) on the project's board, else on `requests.board`; the request form itself may stay off.
+
 ## Request form
 
 Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes. Up to 4 images (button, paste or drop; PNG, JPEG, GIF or WebP, 10 MB each) go with the request: they are stored as the card's attachments and listed with their path at the end of its body, so the worker can open them.

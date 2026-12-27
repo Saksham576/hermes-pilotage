@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.61.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.62.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2897,6 +2897,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       metricsErrorLabel:'Pace figures error', indicatorErrorLabel:'Indicators error', metricsStale:'Last successful figures are shown and may be out of date.',
       replyHeld:'Sending your reply in {count} s', replyHeldSpoken:'Your reply leaves in a few seconds. You can cancel.', replySending:'Sending your reply…', replyFailed:'Reply not sent', replyKept:'Your text is kept.', openCard:'Open the card', undoAction:'Undo',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
+      relTitle:'Milestone', relLoading:'Reading the versions…', relReadFailed:'The versions of this project could not be read.', relStage:'Stage', relBuilding:'Building', relTesters:'With testers', relToTesters:'Nothing is published now: the stable version only moves when you publish a milestone.', relToBuilding:'Those who follow “stable” get nothing new; published versions stay in place.', relClosed:'Pending milestone closed.', relStageLocked:'Publishing: the stage can be changed once it is done.', relReady:'Milestone ready to publish', relNone:'no stable version yet', relPrepare:'Prepare a milestone', relNothing:'Nothing new since the stable version.', relDrafting:'An agent is writing the milestone.', relRemark:'Your remark: {remark}', relCancel:'Cancel this milestone', relReadyTitle:'{name} {version} is ready to publish', relNothingOut:'Nothing ships until you approve it.', relChangelog:'Changelog, editable', relTries:'Try first', relPublish:'Publish {version} to stable', relNotYet:'Not yet', relMissing:'What is missing?', relMissingHelp:'Your answer goes to the project’s agent. Stable does not move.', relSend:'Send to the agent', relReturn:'Back', relPublishing:'Publishing', relStep_tests:'Tests run again on this version', relStep_release:'Tag v{version} and changelog published', relStep_stable:'The stable branch moves forward', relState_done:'done', relState_running:'running', relState_failed:'failed', relState_waiting:'waiting', relFailed:'Publishing failed', relStill:'The stable branch did not move.', relDetail:'Details', relPublished:'{version} is the stable version', relReceive:'Those who chose “stable” get it at their next update.', relLog:'Published changelog', relRevert:'Go back to {version}', relReverted:'{version} is the stable version again', relRevertedHelp:'{from} stays in {branch}. Data saved in between does not change.',
       sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
       sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetStatus:'Status', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
       logoChoose:'Project image: choose or change', logoChange:'Change image', logoRemove:'Remove image', logoChanged:'Image changed', logoRemoved:'Image removed', logoUndo:'Undo', logoType:'Choose a PNG, JPEG, GIF, WebP or SVG image.',
@@ -2939,6 +2940,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       metricsErrorLabel:'Erreur des chiffres de rythme', indicatorErrorLabel:'Erreur des indicateurs', metricsStale:'Les derniers chiffres obtenus sont affichés et peuvent être périmés.',
       replyHeld:'Envoi de ta réponse dans {count} s', replyHeldSpoken:'Ta réponse part dans quelques secondes. Tu peux annuler.', replySending:'Envoi de ta réponse en cours…', replyFailed:'Réponse non envoyée', replyKept:'Ton texte est gardé.', openCard:'Ouvrir la carte', undoAction:'Annuler',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
+      relTitle:'Jalon', relLoading:'Lecture des versions…', relReadFailed:'Les versions de ce projet n’ont pas pu être lues.', relStage:'Stade', relBuilding:'En construction', relTesters:'Avec testeurs', relToTesters:'Rien n’est publié maintenant : la version stable ne bouge que quand tu publies un jalon.', relToBuilding:'Ceux qui suivent « stable » ne reçoivent rien de nouveau ; les versions publiées restent en place.', relClosed:'Jalon en attente fermé.', relStageLocked:'Publication en cours : le stade se change quand elle est finie.', relReady:'Jalon prêt à publier', relNone:'pas encore de version stable', relPrepare:'Préparer un jalon', relNothing:'Rien de nouveau depuis la version stable.', relDrafting:'Un agent rédige le jalon.', relRemark:'Ta remarque : {remark}', relCancel:'Annuler ce jalon', relReadyTitle:'{name} {version} est prêt à publier', relNothingOut:'Rien ne sort tant que tu n’as pas validé.', relChangelog:'Changelog, modifiable', relTries:'À essayer avant', relPublish:'Publier la {version} en stable', relNotYet:'Pas encore', relMissing:'Qu’est-ce qui manque ?', relMissingHelp:'Ta réponse part à l’agent du projet. Stable ne bouge pas.', relSend:'Envoyer à l’agent', relReturn:'Retour', relPublishing:'Publication en cours', relStep_tests:'Tests relancés sur cette version', relStep_release:'Tag v{version} et changelog publiés', relStep_stable:'La branche stable avance', relState_done:'fait', relState_running:'en cours', relState_failed:'en échec', relState_waiting:'en attente', relFailed:'La publication a échoué', relStill:'La branche stable n’a pas bougé.', relDetail:'Détail', relPublished:'La {version} est la version stable', relReceive:'Ceux qui ont choisi « stable » la reçoivent à leur prochaine mise à jour.', relLog:'Changelog publié', relRevert:'Revenir à la {version}', relReverted:'La {version} est de nouveau la version stable', relRevertedHelp:'La {from} reste dans {branch}. Les données enregistrées entre-temps ne changent pas.',
       sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
       sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetStatus:'Statut', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
       logoChoose:'Image du projet : choisir ou modifier', logoChange:'Changer l’image', logoRemove:'Retirer l’image', logoChanged:'Image modifiée', logoRemoved:'Image retirée', logoUndo:'Annuler', logoType:'Choisis une image PNG, JPEG, GIF, WebP ou SVG.',
@@ -3689,6 +3691,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         'aria-current':selected === '#projet/' + p.slug ? 'page' : undefined,onClick:() => onSelect('#projet/' + p.slug)},
       h(ProjectLogo,{slug:p.slug,name:p.name,size:28}),h('span',{className:'strip-text'},h('span',{className:'strip-name'},h('strong',null,text(p.name)),pill(p)),
         h('small',null,p.last_delivery ? t('rackDelivered',{time:when(p.last_delivery.at)}) : t('rackNoDelivery')),stateCounts(p, data.done_days || doneDays)),
+      data.releases?.[p.slug]?.ready && h('i',{className:'strip-release',role:'img',title:t('relReady'),'aria-label':t('relReady')},icon('send')),
       mine(p) > 0 && h('b',{className:'strip-badge',title:t('rackQuestion' + plural(mine(p)),{count:mine(p)})},mine(p)));
     const of = key => list.filter(p => situation(p) === key);
     const lists = [['trier',t('rackSort'),data.a_trier.length,'triage'],['hors',t('rackUnassigned'),data.hors_projet.length,'out'],['cote',t('rackParked'),parked.length,'scheduled']];
@@ -3714,7 +3717,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         filtering && !list.length ? h('p',{className:'visit-nothing'},text(t('visitNothing'))) : null,
         // On a phone only what is moving stays open; the rest unfolds on a tap.
         ...[['toi',t('rackWaiting'),false,'toi'],['cours',t('rackInProgress'),false,'running'],['livre',t('rackRecent'),narrow,'done'],['sol',t('rackGrounded'),true,'rien']].map(([key, label, fold, pic]) => !of(key).length ? null
-          : fold ? h('details',{key,className:'rack-group rack-' + key},h('summary',null,icon(pic,'sec-ico'),label + ' · ' + of(key).length),...of(key).map(strip))
+          : // A ready milestone must not hide in a folded group.
+          fold ? h('details',{key,className:'rack-group rack-' + key,open:of(key).some(p => data.releases?.[p.slug]?.ready) || undefined},h('summary',null,icon(pic,'sec-ico'),label + ' · ' + of(key).length),...of(key).map(strip))
             : h('div',{key,className:'rack-group rack-' + key},h('h2',null,icon(pic,'sec-ico'),label),...of(key).map(strip))),
         h('div',{className:'rack-group rack-lists'},...lists.filter(([id, , n]) => n || id === 'trier').map(([id, label, n, pic]) =>
           h('button',{type:'button',key:id,className:'strip strip-list','aria-current':selected === '#liste/' + id ? 'page' : undefined,onClick:() => onSelect('#liste/' + id)},h('span',{className:'ind-rack-label'},icon(pic),label),n != null && h('b',null,n))))),
@@ -5096,6 +5100,125 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h('input',{ref:input,type:'file',hidden:true,accept:'image/png,image/jpeg,image/gif,image/webp,image/svg+xml',onChange:choose}),
       menu && h('span',{className:'menu-list'},h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);input.current?.click();}},t('logoChange')),h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);send(null,logo);}},t('logoRemove'))));
   }
+  // Project stage, applied at once; « Undo » asks the server to restore what the change closed.
+  function ProjectStage({slug, testers, pending, reload, refresh}) {
+    const [pick,setPick] = useState(null), [error,setError] = useState(''), [said,setSaid] = useState(null), sending = useRef(false);
+    useEffect(() => { if (!said) return undefined; const timer = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(timer); }, [said]);
+    const real = testers ? 'testers' : 'building', value = pick || real, locked = !!pending && pending.status === 'publishing';
+    async function choose(stage, restore) {
+      if (sending.current || locked || stage === real) return;
+      sending.current = true; setPick(stage); setError(''); setSaid(null);
+      try {
+        await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/release/stage',{method:'POST',body:JSON.stringify(restore ? {stage,restore} : {stage})});
+        if (!restore) setSaid({previous:real,stage,closed:stage === 'building' && !!pending});
+      } catch (e) { setError(readError(e)); if (testers) refresh(); }
+      try { await reload(); } finally { sending.current = false; setPick(null); }
+    }
+    const move = e => {
+      if (!/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) return;
+      e.preventDefault();
+      const [first,second] = e.currentTarget.parentElement.children;
+      const next = e.key === 'Home' ? first : e.key === 'End' ? second : e.currentTarget === first ? second : first;
+      next.focus(); choose(next.dataset.stage);
+    };
+    return h('div',{className:'release-stage'},
+      h('span',{id:'stage-' + slug,className:'release-stage-label'},t('relStage')),
+      h('div',{className:'release-seg',role:'radiogroup','aria-labelledby':'stage-' + slug,'aria-busy':!!pick,'aria-disabled':locked || undefined},
+        ...[['building','relBuilding'],['testers','relTesters']].map(([key,label]) => h('button',{key,type:'button',role:'radio','data-stage':key,'aria-checked':value === key,tabIndex:value === key ? 0 : -1,disabled:locked,onClick:() => choose(key),onKeyDown:move},text(t(label))))),
+      locked && h('p',{className:'release-stage-note'},text(t('relStageLocked'))),
+      h('div',{className:'release-said',role:'status'},said && [
+        h('span',{key:'t'},text((said.closed ? t('relClosed') + ' ' : '') + t(said.stage === 'testers' ? 'relToTesters' : 'relToBuilding'))),
+        h('button',{key:'u',type:'button',className:'btn',onClick:() => choose(said.previous,true)},t('logoUndo'))]),
+      error && h('p',{className:'release-error',role:'alert'},text(error)));
+  }
+  // Milestone: what waits on the main branch reaches stable only on a click here.
+  function Release({slug, name, testers, generatedAt, reload}) {
+    const url = API + 'projects/' + encodeURIComponent(slug) + '/release';
+    const [view,setView] = useState(null), [unread,setUnread] = useState(''), [failure,setFailure] = useState(''), [busy,setBusy] = useState(false), [asking,setAsking] = useState(false);
+    const sending = useRef(false), serial = useRef(0), seen = useRef(generatedAt);
+    const load = useCallback(async () => {
+      const n = ++serial.current;
+      try { const value = await SDK.fetchJSON(url); if (n === serial.current) { setView(value); setUnread(''); } }
+      catch (e) { if (n === serial.current) setUnread(readError(e)); }
+    }, [url]);
+    const pending = view && view.pending, status = pending && pending.status;
+    // The key carries the agent's text: a new draft replaces what was typed over the previous one.
+    const [log,setLog] = useDraft(pending ? 'release:' + slug + ':' + pending.sha + ':' + pending.changelog : null, pending ? pending.changelog : '');
+    const [remark,setRemark,clearRemark] = useDraft(pending ? 'release-remark:' + slug + ':' + pending.sha : null);
+    useEffect(() => { if (testers) load(); else { serial.current++; setView(null); setUnread(''); } }, [load,testers]);
+    useEffect(() => { if (seen.current === generatedAt) return; seen.current = generatedAt; if (status === 'drafting') load(); }, [generatedAt]);
+    useEffect(() => {
+      if (status !== 'publishing') return undefined;
+      let live = true, timer;
+      const poll = () => { timer = setTimeout(async () => { await load(); if (live) poll(); }, 2000); };
+      poll(); return () => { live = false; clearTimeout(timer); };
+    }, [status, load]);
+    async function post(action, body, done) {
+      if (sending.current) return;
+      sending.current = true; setBusy(true); setFailure('');
+      try {
+        const value = await SDK.fetchJSON(url + '/' + action,{method:'POST',body:JSON.stringify(body)});
+        serial.current++; setView(value); setUnread(''); setAsking(false); if (done) done();
+      } catch (e) { setFailure(readError(e)); }
+      finally { sending.current = false; setBusy(false); }
+    }
+    const control = h(ProjectStage,{slug,testers,pending,reload,refresh:load});
+    const block = (...kids) => h(Fragment,null,control,kids.length > 0 && h('section',{className:'section release','aria-live':'polite','aria-label':t('relTitle')},...kids));
+    if (!testers || view && view.stage !== 'testers') return block();
+    if (!view) return block(unread ? h(ReadFailed,{what:t('relReadFailed'),retry:load}) : loadingBox(t('relLoading'),'release-loading',
+      sk('60%','sk-title'),h('div',{className:'release-track'},sk('48px','release-version-sk'),sk('100%','release-line-sk'),sk('48px','release-version-sk')),
+      sk('100%','release-log-sk'),h('div',{className:'release-actions'},sk('200px','release-button-sk'),sk('110px','release-button-sk'))));
+    const version = pending ? pending.version : '', steps = (pending && pending.steps) || [], {back, published, previous} = view;
+    const filled = status === 'publishing' ? steps.reduce((n, s) => n + (s.state === 'done' ? 1 : s.state === 'running' ? 0.5 : 0), 0) / (steps.length || 1)
+      : !pending && !view.news && view.stable === view.main ? 1 : 0;
+    const head = (title, help) => [h('h2',{key:'title'},text(title)), help && h('p',{key:'help',className:'release-soft'},text(help))];
+    const track = h('div',{className:'release-track'},
+      h('span',null,'stable',h('b',null,view.stable || t('relNone'))),
+      h('span',{className:'release-line','aria-hidden':true},h('i',{style:{width:filled * 100 + '%'}})),
+      h('span',null,view.branch,h('b',null,view.main)));
+    const stepList = h('ol',{className:'release-steps'},...steps.map(s => h('li',{key:s.key,className:'is-' + s.state},
+      h('i',{role:'img','aria-label':t('relState_' + s.state)},{done:'✓',running:'●',failed:'✕',waiting:'○'}[s.state]),
+      h('span',null,text(t('relStep_' + s.key,{version}))))));
+    const act = (label, onClick, primary, off) => button(label, onClick, primary ? 'btn primary' : 'btn', busy || off);
+    const publish = () => post('publish',{sha:pending.sha,changelog:log});
+    const notYet = () => act(t('relNotYet'), () => { setFailure(''); setAsking(true); });
+    let top, body = null, actions = [];
+    if (view.error) { top = []; body = h('p',{role:'alert'},text(view.error)); }
+    else if (asking && (status === 'ready' || status === 'failed')) {
+      top = head(t('relMissing'), t('relMissingHelp'));
+      body = h('textarea',{value:remark,autoFocus:true,'aria-label':t('relMissing'),onChange:e => setRemark(e.target.value)});
+      actions = [act(t('relSend'), () => post('revise',{sha:pending.sha,remark:remark.trim()}, clearRemark), true, !remark.trim()), act(t('relReturn'), () => setAsking(false))];
+    } else if (status === 'drafting') {
+      top = head(t('relDrafting'), pending.remark && t('relRemark',{remark:pending.remark}));
+      body = pending.card && h('p',null,cardId(pending.card.board, pending.card.task_id));
+      actions = [act(t('relCancel'), () => post('cancel',{}))];
+    } else if (status === 'ready') {
+      top = head(t('relReadyTitle',{name,version}), t('relNothingOut'));
+      body = [h('h3',{key:'l'},h('label',{htmlFor:'release-log-' + slug},t('relChangelog'))),
+        // data-clean: the agent's own text must not pause the page's refresh like a reply being written.
+        h('textarea',{key:'t',id:'release-log-' + slug,className:'release-log',value:log,'data-clean':log === pending.changelog || undefined,onChange:e => setLog(e.target.value)}),
+        (pending.tries || []).length > 0 && h('h3',{key:'h'},t('relTries')),
+        (pending.tries || []).length > 0 && h('ul',{key:'u'},...pending.tries.map((item, i) => h('li',{key:i},text(item))))];
+      actions = [act(t('relPublish',{version}), publish, true, !log.trim()), notYet()];
+    } else if (status === 'publishing') { top = head(t('relPublishing')); body = stepList; }
+    else if (status === 'failed') {
+      top = head(t('relFailed'), t('relStill'));
+      body = [pending.error && h('p',{key:'e',className:'release-error'},text(pending.error)),
+        pending.detail && h('details',{key:'d'},h('summary',null,t('relDetail')),h('pre',null,pending.detail)),
+        h(Fragment,{key:'s'},stepList)];
+      actions = [act(t('readRetry'), publish, true), notYet()];
+    } else {
+      top = back ? head(t('relReverted',{version:back.to}), t('relRevertedHelp',{from:back.from,branch:view.branch}))
+        : published ? head(t('relPublished',{version:published.version}), t('relReceive')) : [];
+      body = [!back && published && h('h3',{key:'h'},t('relLog')), !back && published && h('p',{key:'log',className:'release-published'},published.changelog),
+        !back && !published && !view.news && view.stable != null && h('p',{key:'none',className:'release-soft'},text(t('relNothing')))];
+      if (view.news || view.stable == null) actions = [act(t('relPrepare'), () => post('prepare',{}), true)];
+    }
+    if (previous != null && status !== 'publishing' && !view.error) actions.push(h('button',{key:'revert',type:'button',className:'btn release-revert',disabled:busy,onClick:() => post('back',{version:previous})},text(t('relRevert',{version:previous}))));
+    return block(unread && h(ReadFailed,{what:t('relReadFailed'),retry:load}),
+      ...top, !view.error && track, body, failure && h('p',{role:'alert',className:'release-error'},text(failure)),
+      actions.length > 0 && h('div',{className:'release-actions'},...actions));
+  }
   function ProjectPane({slug, data, products, loading, productError, onRefresh, reload, onBack, onHistory, generatedAt, point, onPoint, outbox, focusReply}) {
     const OFF = {site:t('offSite'),admin:t('offAdmin'),analytics:t('offAnalytics'),logs:t('offLogs'),
       database:t('offDatabase'),users:t('offUsers'),repo:t('offRepo')};
@@ -5112,6 +5235,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { setDetail(null); if (isProduct) load(); }, [isProduct, load]);
     const name = (p && p.name) || (parked && parked.name) || (detail && detail.name) || slug, status = (p && p.status) || 'rien';
     const waiting = data.a_toi.filter(i => i.project === name), others = ((p && p.attend) || []).filter(a => !a.me);
+    const release = (data.releases || {})[slug];
     const native = (data.projects || []).find(x => x.slug === slug) || {}, [cardOpen, setCardOpen] = useState(() => !!(draftRead('card-title:' + slug) || draftRead('card-text:' + slug)));
     useEffect(() => { const open = () => setCardOpen(true); window.addEventListener('pilotage-new-card', open); return () => window.removeEventListener('pilotage-new-card', open); }, []);
     // One column of the project's work: its state picto and count, then the same picto on each card.
@@ -5130,6 +5254,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       logoError && h('p',{className:'logo-notice',role:'alert'},text(logoError)),
       cardOpen && h(NewCardForm,{slug, reload, onClose:() => setCardOpen(false)}),
       h(ProjectGoal,{slug}),
+      // A backend not yet restarted sends no `releases`: offer nothing rather than a control that fails.
+      data.releases && h(Release,{key:slug, slug, name, testers:!!release, generatedAt:data.generated_at, reload}),
       p && p.objective && h('p',{className:'op-objective'},...linked(p.objective)),
       h(RecentThreads,{projectId:native.id}),
       isProduct && !detail && !error && loadingBox(t('sheetLoading'),'op-links op-links-loading',...LINKS.map(([key]) => h('span',{key,className:'btn op-link-sk'},sk('64px')))),
@@ -5422,7 +5548,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (!configReady) return;
       let live = true; reload().finally(() => { if (live) loadProducts(); });
       // Refresh every minute, unless a reply is being written.
-      const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea, .pilotage input[type=text]')).some(a => a === document.activeElement || a.value.trim())) reload(); }, 60000);
+      const timer = setInterval(() => { if (!Array.from(document.querySelectorAll('.pilotage textarea, .pilotage input[type=text]')).some(a => a === document.activeElement || (a.value.trim() && !a.dataset.clean))) reload(); }, 60000);
       return () => { live = false; clearInterval(timer); };
     }, [configReady, reload, loadProducts]);
     useEffect(() => {
@@ -5699,6 +5825,52 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 
 
 `;
+  const CSS_RELEASE = `
+.pilotage .release h2{font-size:20px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
+.pilotage .release h3{margin:18px 0 6px;font-size:14px}
+.pilotage .release p{margin:0;overflow-wrap:anywhere}
+.pilotage .release .release-soft{color:var(--muted)}
+.pilotage .release ul{list-style:disc;margin:0;padding-left:18px;overflow-wrap:anywhere}
+.pilotage .release-track{display:grid;grid-template-columns:minmax(0,auto) minmax(32px,1fr) minmax(0,auto);align-items:center;gap:12px;margin:14px 0;color:var(--muted);overflow-wrap:anywhere}
+.pilotage .release-track:first-child{margin-top:0}
+.pilotage .release-track b{display:block;color:var(--ink);font-size:16px}
+.pilotage .release-track>span:last-child{text-align:right}
+.pilotage .release-line{height:2px;background:var(--line);position:relative}
+.pilotage .release-line i{position:absolute;inset:0 auto 0 0;background:var(--ok);transition:width 2.4s ease}
+.pilotage .section.release textarea{display:block;width:100%;box-sizing:border-box;field-sizing:content;min-height:124px !important;max-height:420px;border-radius:var(--r-control);line-height:1.6;resize:vertical}
+.pilotage .release-published{white-space:pre-wrap;line-height:1.6}
+.pilotage .release-steps{list-style:none;margin:12px 0 0;padding:0}
+.pilotage .release-steps li{display:flex;gap:8px;padding:5px 0;color:var(--muted)}
+.pilotage .release-steps i{flex:none;width:16px;font-style:normal;text-align:center}
+.pilotage .release-steps li.is-done,.pilotage .release-steps li.is-running{color:var(--ink)}
+.pilotage .release-steps .is-done i{color:var(--ok);font-weight:700}
+.pilotage .release-steps .is-running i{animation:line-pulse 3.2s ease-in-out infinite}
+.pilotage .release-steps .is-failed{color:var(--red-text)}
+@media(prefers-reduced-motion:reduce){.pilotage .release-steps .is-running i{animation-duration:5s!important;animation-iteration-count:infinite!important}.pilotage .release-line i{transition:width 2.4s ease!important}}
+.pilotage .release .release-error{margin-top:12px;color:var(--red-text)}
+.pilotage .release details{margin-top:8px}
+.pilotage .release summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer}
+.pilotage .release summary:before{content:'▸'}.pilotage .release details[open] summary:before{content:'▾'}
+.pilotage .release pre{margin:0;padding:10px 12px;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:var(--r-control);font:12px/1.6 var(--mono)}
+.pilotage .release-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pilotage .release-revert{margin-left:auto}
+.pilotage .release-loading .sk{margin:0}.pilotage .release-loading .sk-title{height:20px}.pilotage .release-loading .release-version-sk{height:34px}.pilotage .release-loading .release-line-sk{height:2px}.pilotage .release-loading .release-log-sk{height:124px;border-radius:var(--r-control)}.pilotage .release-loading .release-button-sk{height:44px;max-width:100%;border-radius:var(--r-control)}
+.pilotage .release-stage{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 18px}
+.pilotage .release-stage-label{color:var(--muted);font:600 12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.pilotage .release-seg{display:inline-flex;max-width:100%;border:1px solid var(--line-strong);border-radius:var(--r-control)}
+.pilotage .release-seg button{min-height:44px;padding:0 14px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink)}
+.pilotage .release-seg button[aria-checked=false]:hover:not(:disabled){background:var(--hover)}
+.pilotage .release-seg button[aria-checked=true]{background:var(--primary);color:var(--on-primary);font-weight:700}
+.pilotage .release-seg button:disabled{opacity:.55;cursor:default}
+.pilotage .release-stage p{flex:1 0 100%;margin:0}
+.pilotage .release-stage-note{color:var(--muted)}
+.pilotage .release-said{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.pilotage .release-said:empty{margin-top:-6px}
+.pilotage .release-said span{flex:0 1 auto;overflow-wrap:anywhere}
+.pilotage .release-stage .release-error{color:var(--red-text)}
+.pilotage .strip-release{display:inline-flex;flex:none;margin-left:auto;color:var(--ok)}.pilotage .strip-release+.strip-badge{margin-left:0}
+@media(max-width:480px){.pilotage .release-actions .btn{flex:1 1 100%}.pilotage .release-revert{margin-left:0}}
+`;
   // Pictograms: provider, project, profile, state and section marks.
   const CSS_MARKS = `
 .pilotage .model-mark{display:inline-flex;flex:none;width:13px;height:13px;color:var(--ink);vertical-align:-2px}.pilotage .model-mark .ico{width:100%;height:100%;margin:0}
@@ -5811,7 +5983,7 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage.pilotage-request .ask-open{display:inline-flex}
 .pilotage.pilotage-request .ask-fab{pointer-events:auto}
 :has(+.pilotage-request){padding-bottom:140px !important}
-` + CSS_MARKS + CSS_LOADING + CSS_TOUCH;
+` + CSS_MARKS + CSS_LOADING + CSS_RELEASE + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([
