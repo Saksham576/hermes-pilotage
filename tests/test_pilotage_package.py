@@ -15,6 +15,14 @@ def test_queue_house_browser():
     subprocess.run(['node', str(PKG / 'tests/queue_house_browser.cjs')], check=True)
 
 
+def test_card_code_browser():
+    import os, shutil, subprocess
+    import pytest
+    if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
+        pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
+    subprocess.run(['node', str(PKG / 'tests/card_code_browser.cjs')], check=True)
+
+
 def test_card_sheet_native_drawer_wiring():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     sheet = js.split('function CardSheet(', 1)[1].split('\n  function Queue(', 1)[0]
@@ -83,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.59.0'
+    assert version == '3.59.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -622,7 +630,7 @@ const start = src.indexOf('  // Web addresses in card texts');
 const fragment = src.slice(start, src.indexOf('  // A status word always'));
 const rich = src.slice(src.indexOf('  const RICH = '), src.indexOf('  const bytes = '));
 const opened = [];
-const ctx = {snapshot:{get:()=>null,set:()=>{}}, h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}), text:s => s, t:k => k};
+const ctx = {CopyButton:()=>{}, snapshot:{get:()=>null,set:()=>{}}, h:(type, props, ...kids) => ({type, props:props || {}, kids:kids.filter(k => k !== false && k != null)}), text:s => s, t:k => k};
 vm.runInNewContext(fragment + rich + '\nthis.linked=linked;this.cardLink=cardLink;this.rich=rich;this.richBody=richBody;this.setOpener=f=>{cardOpener=f};', ctx);
 ctx.setOpener(item => opened.push(item.title));
 const flat = parts => parts.reduce((out, p) => typeof p === 'string' && typeof out[out.length - 1] === 'string' && !out.link ? (out[out.length - 1] += p, out) : (out.push(typeof p === 'string' ? p : p.type + '[' + p.props.href + ']'), out.link = typeof p !== 'string', out), []).slice();
@@ -650,6 +658,15 @@ assert.deepEqual(body[3].kids.slice(1).map(b => b.type), ['p', 'ul', 'blockquote
 assert.equal(body[3].kids[4].kids[0].type, 'strong');
 assert.equal(ctx.richBody('Sans champ\nsur deux lignes').length, 1);
 assert.equal(ctx.richBody('').length, 0);
+// Fences keep their content verbatim, not parsed as fields, lists, links or HTML.
+const fenced = ctx.richBody('Before\r\n```sh\r\n  <script>\r\n**Label:**  x\r\n\r\n```\r\nAfter');
+const code = fenced[0].kids.find(x => x.props && x.props.className === 'rich-code');
+assert(code, 'fenced block rendered');
+assert.equal(code.kids[0].kids[0].kids[0], '  <script>\r\n**Label:**  x\r\n\r\n');
+assert.equal(code.kids[1].props.value, '  <script>\r\n**Label:**  x\r\n\r\n');
+assert.equal(fenced[0].kids[2].kids[0], 'After');
+const blocks = ctx.richBody('````js\n```\ninside\n````\n~~~\nx\n~~~\n```\nunfinished');
+assert.deepEqual(blocks[0].kids.map(b => b.kids[1].props.value), ['```\ninside\n', 'x\n', 'unfinished']);
 // A title without a URL stays a plain button; with one it is a button-like span holding the link.
 assert.equal(ctx.cardLink({board:'b', task_id:'t'}, 'Sans lien').type, 'button');
 const title = ctx.cardLink({board:'b', task_id:'t'}, 'Livré sur https://a.io');
