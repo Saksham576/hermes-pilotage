@@ -176,10 +176,10 @@ requests:
   assignee: builder
 ```
 
-Another plugin's page can show the same button by rendering `window.PilotageRequest` with its project's slug. The card heading names the page where the request came from; nothing shows while requests are off. Render it as a sibling immediately after the page root:
+Another plugin's page can show the same button by rendering `window.PilotageRequest` with its project's slug. The card heading names the page where the request came from; nothing shows while requests are off. Render it as a sibling immediately after the page root, from a component with another name (a plain script would otherwise overwrite `window.PilotageRequest` with itself):
 
 ```js
-function PilotageRequest() {
+function RequestSlot() {
   const [, redraw] = useState(0);
   useEffect(() => { const ready = () => redraw(n => n + 1); window.addEventListener('pilotage-request', ready); return () => window.removeEventListener('pilotage-request', ready); }, []);
   return window.PilotageRequest ? h(window.PilotageRequest, {project: 'my-project'}) : null;
