@@ -168,6 +168,29 @@ A project that publishes [milestones](features.md#milestones) names its test com
 
 Pilotage runs it through the shell (`cmd.exe` on Windows) in a fresh clone of the published commit, so it must install what it needs. It fails on a non-zero exit or after 30 minutes. It does not receive `HERMES_*`, `PILOTAGE_*` or variables whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIAL`, and gets a temporary `HERMES_HOME`. The last 20 lines of its output are shown on the page when it fails.
 
+### Sites
+
+A project whose site has testers adds `site` to the same block ([how it works](features.md#sites)):
+
+```json
+{"release": {
+  "test": "npm ci && npm test",
+  "site": {
+    "url": "https://example.com",
+    "deploy": "npm ci && npm run deploy",
+    "preview_url": "https://preview.example.com",
+    "preview": "npm ci && npm run deploy:preview",
+    "database": {"public": "app", "preview": "app-preview"},
+    "env_file": "~/.config/example/deploy.env"
+  }
+}}
+```
+
+- `deploy` and `preview` run through the shell in a fresh clone of the commit, like `release.test`, with `RELEASE_COMMIT` and `RELEASE_VERSION` set. They include the database migrations and must be safe to run twice.
+- Each deployment must serve `/version.txt` with its commit (7 to 40 characters; other words are allowed), without a login: `mkdir -p public && echo "$RELEASE_VERSION $RELEASE_COMMIT" > public/version.txt` before the build is usually enough.
+- `database` names the two databases, which must differ, or is `false` when the site stores nothing. Pilotage trusts these names: the two commands must really use them.
+- `env_file` is optional: `KEY=VALUE` lines with the credentials both commands need, kept outside the repository (absolute, or starting with `~`), readable by you alone. Its values are replaced by `***` in the output shown on the page. A command line tool already signed in on the machine needs none.
+
 The milestone card goes to `requests.assignee` (in triage when unset) on the project's board, else on `requests.board`; the request form itself may stay off.
 
 ## Request form

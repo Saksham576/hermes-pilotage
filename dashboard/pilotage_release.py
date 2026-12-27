@@ -1,23 +1,34 @@
 """Milestone state and safe, fast-forward-only Git operations."""
 import contextlib
+import http.client
 import json
 import os
 import re
 import signal
 import subprocess
 import tempfile
+import time
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pilotage_lock
 import pilotage_store
+import pilotage_urls
 from pilotage_messages import MESSAGES
 
 STEPS = ('tests', 'release', 'stable')
+CHECK_EVERY = 5
+CHECK_SECONDS = 300
+
+
+def steps(state):
+    return ('tests', 'release', 'deploy', 'online', 'stable') if state.get('site') is not None else STEPS
 
 
 def message(key, language='en', **params):
+    if key == 'unconnected':
+        params['missing'] = '\n'.join('- ' + message('need_' + item, language, **values) for item, values in params['missing'])
     return MESSAGES.get(language, MESSAGES['en'])['release_' + key].format(**params)
 
 
@@ -58,6 +69,14 @@ def read(directory, slug):
                 p.update(status='failed', error='interrupted', error_args={}, detail=None, steps=steps)
         with contextlib.suppress(ReleaseError), project_lock(directory, slug):
             state = update(directory, slug, died)
+    if state.get('returning'):
+        def died_return(s):
+            returning = s.get('returning')
+            if returning:
+                s.update(returning=None, last={'kind': 'back_failed', 'to': returning['version'],
+                                               'error': 'interrupted', 'error_args': {}, 'detail': None})
+        with contextlib.suppress(ReleaseError), project_lock(directory, slug):
+            state = update(directory, slug, died_return)
     return state
 
 
@@ -161,6 +180,50 @@ def version_at(folder, ref):
     return show(folder, ref, 'VERSION') or None
 
 
+def site_config(folder, ref):
+    try:
+        value = json.loads(show(folder, ref, 'pilotage.json') or '{}').get('release', {}).get('site')
+        return value if isinstance(value, dict) else None
+    except (ValueError, AttributeError):
+        return None
+
+
+def _undeclared(site):
+    site = site or {}
+    missing = []
+    url, preview = pilotage_urls.web_url(site.get('url')), pilotage_urls.web_url(site.get('preview_url'))
+    if not url:
+        missing.append(('url', {}))
+    if not isinstance(site.get('deploy'), str) or not site['deploy'].strip():
+        missing.append(('deploy', {}))
+    if not preview or preview == url:
+        missing.append(('preview_url', {}))
+    if not isinstance(site.get('preview'), str) or not site['preview'].strip():
+        missing.append(('preview', {}))
+    db = site.get('database')
+    if db is not False and not (isinstance(db, dict) and all(isinstance(db.get(k), str) and db[k].strip() for k in ('public', 'preview')) and db['public'] != db['preview']):
+        missing.append(('database', {}))
+    if 'env_file' in site:
+        path = site['env_file']
+        if not isinstance(path, str) or not (path.startswith('~') or os.path.isabs(path)) or not Path(path).expanduser().is_file() or not os.access(Path(path).expanduser(), os.R_OK):
+            missing.append(('env_file', {'path': str(path)}))
+    return missing
+
+
+def online(url, folder):
+    try:
+        status, text, _ = pilotage_urls.fetch(url.rstrip('/') + '/version.txt?' + str(time.time_ns()), allow_private=True)
+        if status != 200 or len(text) > 1000 or '<' in text:
+            return None
+        for word in re.findall(r'\b[0-9a-fA-F]{7,40}\b', text):
+            sha = git(folder, 'rev-parse', '--verify', f'{word}^{{commit}}', check=False)
+            if sha:
+                return sha
+    except (OSError, ValueError, subprocess.SubprocessError, AttributeError, http.client.HTTPException):
+        pass
+    return None
+
+
 def test_command(folder, ref):
     try:
         value = json.loads(show(folder, ref, 'pilotage.json') or '{}').get('release', {}).get('test')
@@ -189,7 +252,7 @@ def _free_tag(folder, version, sha):
 
 def released(state, stable):
     """The commit testers run: what Pilotage released when stable is still where it left it."""
-    if stable and stable == state.get('stable_commit'):
+    if stable == state.get('stable_commit') and state.get('history'):
         return state['history'][-1]['sha']
     return stable
 
@@ -226,6 +289,7 @@ def targets(folder, state, stable):
         try:
             _eligible(folder, sha, state, stable)
             test_command(folder, sha)
+            _site_at(folder, sha, state)
             manifest = version_at(folder, sha)
             if manifest and manifest != version:
                 continue
@@ -268,6 +332,9 @@ def draft(directory, slug, changelog, tries=(), commit=None, version=None):
                     break
         version = manifest or version or '0.1.0'
         _free_tag(folder, version, sha)
+        site = _site_at(folder, sha, state)
+        if site is not None and online(site['preview_url'], folder) != sha:
+            _put_online(folder, sha, version, site, site['preview'], site['preview_url'], prefix='preview')
         def save(s):
             s['pending'] = {'card': None, 'remark': None, **(s.get('pending') or {}),
                             'sha': sha, 'version': version, 'changelog': changelog, 'tries': list(tries),
@@ -275,10 +342,63 @@ def draft(directory, slug, changelog, tries=(), commit=None, version=None):
         return update(directory, slug, save)
 
 
+def _connect(folder):
+    _, head, stable = fetch(folder)
+    try:
+        data = json.loads(show(folder, head, 'pilotage.json') or '{}')
+        declared = data.get('release', {}).get('site')
+    except (ValueError, AttributeError):
+        data, declared = {}, None
+    files = git(folder, 'ls-tree', '-r', '--name-only', head).splitlines()
+    names = {'wrangler.toml', 'wrangler.json', 'wrangler.jsonc', 'vercel.json', 'netlify.toml', 'railway.toml', 'railway.json', 'fly.toml', 'firebase.json', 'render.yaml'}
+    is_site = isinstance(declared, dict) or (declared is not False and ('site' in data or any(Path(f).name in names for f in files)))
+    if not is_site:
+        test_command(folder, head)
+        return None, None, stable
+    site = declared if isinstance(declared, dict) else {}
+    missing = []
+    try:
+        test_command(folder, head)
+    except ReleaseError:
+        missing.append(('test', {}))
+    missing.extend(_undeclared(site))
+    deploy = re.compile(r'\b(?:wrangler|vercel|netlify|railway|flyctl|fly|firebase)\b[^#\n]*?(?:\bdeploy\b|\bup\b|--prod\b|\bmigrations\s+apply\b)|\b(?:npm|pnpm|yarn|bun)(?: run)? deploy(?![\w:-])', re.I)
+    for name in files:
+        if not re.fullmatch(r'\.github/workflows/[^/]+\.ya?ml', name):
+            continue
+        text = show(folder, head, name) or ''
+        if re.search(r'(?m)^[\"\']?on[\"\']?\s*:.*\bpush\b|^\s+(?:-\s*)?push\s*(?::\s*(?:[\[{#].*)?)?$', text):
+            if any(deploy.search(line) for line in text.splitlines() if not line.lstrip().startswith('#') and not re.search(r'preview|dry-run', line, re.I)):
+                missing.append(('workflow', {'name': name}))
+    public = online(site['url'], folder) if pilotage_urls.web_url(site.get('url')) else None
+    if pilotage_urls.web_url(site.get('url')):
+        if not public:
+            missing.append(('online', {'url': site['url']}))
+        else:
+            old = site_config(folder, public) or {}
+            if not isinstance(old.get('deploy'), str) or not old['deploy'].strip():
+                missing.append(('redeploy', {}))
+            if pilotage_urls.web_url(site.get('preview_url')):
+                ahead = online(site['preview_url'], folder)
+                if not ahead or ahead == public or not ancestor(folder, public, ahead) or not ancestor(folder, ahead, head):
+                    missing.append(('ahead', {}))
+    if missing:
+        raise ReleaseError('unconnected', missing=[list(item) for item in missing])
+    return site, public, stable
+
+
 def set_stage(directory, slug, stage, folder, restore=False):
     """Switch stage without touching Git. Leaving testers closes the milestone; `restore` undoes that."""
     with project_lock(directory, slug):
+        current = read(directory, slug)
+        connection = _connect(folder) if stage == 'testers' and current['stage'] != 'testers' else None
         def change(s):
+            if connection:
+                site, public, stable = connection
+                s['site'] = {k: site[k] for k in ('url', 'preview_url')} if site is not None else None
+                if site is not None and (not s['history'] or s['history'][-1]['sha'] != public):
+                    s['history'].append({'version': version_at(folder, public) or public[:7], 'sha': public, 'at': None, 'changelog': ''})
+                    s['stable_commit'] = stable
             if stage != s['stage']:
                 if stage == 'building':
                     s.update(closed=s.get('pending'), pending=None, last=None)
@@ -290,10 +410,11 @@ def set_stage(directory, slug, stage, folder, restore=False):
         return update(directory, slug, change)
 
 
-def _test(command, folder, home):
+def _shell(command, folder, home, extra=None, hide=()):
     env = {k: v for k, v in os.environ.items() if not k.startswith(('HERMES_', 'PILOTAGE_')) and k != 'PYTHONPATH'
            and not re.search(r'KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL', k, re.I)}
     env.update(HERMES_HOME=home, GIT_TERMINAL_PROMPT='0')
+    env.update(extra or {})
     with tempfile.TemporaryFile(mode='w+t', encoding='utf-8', errors='replace') as output:
         process = subprocess.Popen(command, cwd=folder, shell=True, env=env, stdout=output,
                                    stderr=subprocess.STDOUT, start_new_session=True)
@@ -307,7 +428,11 @@ def _test(command, folder, home):
             process.wait()
             code = -1
         output.seek(0)
-        detail = ''.join(output.readlines()[-20:])[-8000:]
+        detail = output.read()
+        for value in sorted((v for v in hide if len(v) >= 4), key=len, reverse=True):
+            detail = detail.replace(value, '***')
+        detail = re.sub(r'://[^/\s]+@', '://', detail)
+        detail = ''.join(detail.splitlines(keepends=True)[-20:])[-8000:]
         if code:
             raise ValueError(detail or f'exit status {code}')
 
@@ -326,6 +451,75 @@ def _clone(folder, directory):
         if value:
             git(directory, 'config', key, value)
     return urls[0]
+
+
+def _site_at(folder, sha, state):
+    site = site_config(folder, sha)
+    if (site is None) != (state.get('site') is None):
+        raise ReleaseError('site_changed')
+    if site is not None:
+        missing = _undeclared(site)
+        if missing:
+            raise ReleaseError('unconnected', missing=[list(item) for item in missing])
+    return site
+
+
+def _put_online(folder, sha, version, site, command, url, progress=None, prefix=''):
+    env = {}
+    if site.get('env_file'):
+        for line in Path(site['env_file']).expanduser().read_text(encoding='utf-8').splitlines():
+            line = line.strip()
+            if line.startswith('export '):
+                line = line[7:].lstrip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            key, value = line.split('=', 1)
+            if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', key.strip()):
+                env[key.strip()] = value.strip().strip('\"\'')
+    hide = tuple(env.values())  # the env_file secrets, not the release names added next
+    env.update(RELEASE_COMMIT=sha, RELEASE_VERSION=version)
+    try:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+            clone, home = str(Path(temp) / 'repo'), str(Path(temp) / 'home')
+            _clone(folder, clone)
+            git(clone, 'checkout', '--detach', sha)
+            Path(home).mkdir()
+            _shell(command, clone, home, env, hide)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise ReleaseError('preview' if prefix else 'deploy', str(exc)) from exc
+    if progress:
+        progress()
+    deadline, answer = time.monotonic() + CHECK_SECONDS, 'no response'
+    while True:
+        try:
+            current = online(url, folder)
+            status, _, _ = pilotage_urls.fetch(url, allow_private=True)
+            answer = f'HTTP {status}, commit {current or "unknown"}'
+            if status < 400 and current == sha:
+                return
+        except (OSError, ValueError, http.client.HTTPException) as exc:
+            answer = str(exc).replace('\n', ' ')
+        if time.monotonic() >= deadline:
+            raise ReleaseError('preview_online' if prefix else 'online', f'{url}: {answer}')
+        time.sleep(min(CHECK_EVERY, max(0, deadline - time.monotonic())))
+
+
+def preview(directory, slug, folder=None, commit=None):
+    with project_lock(directory, slug):
+        state = read(directory, slug)
+        folder = os.path.abspath(folder or state.get('folder') or os.getcwd())
+        _, head, _ = fetch(folder)
+        sha = git(folder, 'rev-parse', '--verify', f'{commit or head}^{{commit}}', check=False)
+        if not sha:
+            raise ReleaseError('unknown_commit')
+        site = site_config(folder, sha)
+        missing = _undeclared(site)
+        if site is None or missing:
+            raise ReleaseError('unconnected', missing=[list(item) for item in missing])
+        version = version_at(folder, sha) or sha[:7]
+        if online(site['preview_url'], folder) != sha:
+            _put_online(folder, sha, version, site, site['preview'], site['preview_url'], prefix='preview')
+        return version, site['preview_url']
 
 
 def _landed(folder, state, stable, sha):
@@ -360,13 +554,14 @@ def publish(directory, slug):
         if pending.get('existing_tag') and tagged != sha:
             raise ReleaseError('changed')
         command = test_command(folder, sha)
+        site = _site_at(folder, sha, state)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
             clone, home, notes = (str(Path(temp) / name) for name in ('repo', 'home', 'notes'))
             origin = _clone(folder, clone)
             git(clone, 'checkout', '--detach', sha)
             Path(home).mkdir()
             error = 'tests'
-            _test(command, clone, home)
+            _shell(command, clone, home)
             progress(step, 'done')
             step = error = 'release'
             progress(step, 'running')
@@ -382,6 +577,16 @@ def publish(directory, slug):
                 else:
                     _run(['gh', 'release', 'edit', tag, '--notes-file', notes], clone)
             progress(step, 'done')
+            if site is not None:
+                step = error = 'deploy'
+                progress(step, 'running')
+                def checking():
+                    nonlocal step, error
+                    progress(step, 'done')
+                    step = error = 'online'
+                    progress(step, 'running')
+                _put_online(folder, sha, version, site, site['deploy'], site['url'], checking)
+                progress(step, 'done')
             step = error = 'stable'
             progress(step, 'running')
             target = stable if landed else sha
@@ -393,7 +598,8 @@ def publish(directory, slug):
                 if not landed and stable and stable != s.get('stable_commit'):
                     s['history'].append({'version': version_at(folder, stable) or stable[:7], 'sha': stable, 'at': None, 'changelog': ''})
                 s['history'].append({'version': version, 'sha': sha, 'at': datetime.now(timezone.utc).isoformat(), 'changelog': pending['changelog']})
-                s.update(stable_commit=target, pending=None, last={'kind': 'published'})
+                s.update(stable_commit=target, pending=None, last={'kind': 'published'},
+                         site={k: site[k] for k in ('url', 'preview_url')} if site is not None else None)
             update(directory, slug, finish)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         steps[step] = 'failed'
@@ -402,29 +608,53 @@ def publish(directory, slug):
     return read(directory, slug)
 
 
-def back(directory, slug, version):
-    """Return stable to the release before the current one. `version` names that target, so a repeated click does nothing."""
-    with project_lock(directory, slug):
+def back(directory, slug, version, again=False, *, locked=False):
+    """Return to a previous release, optionally restoring the current site."""
+    with contextlib.nullcontext() if locked else project_lock(directory, slug):
         state = read(directory, slug)
         history = state['history']
         if state['stage'] != 'testers':
             raise ReleaseError('building')
-        if len(history) < 2 or history[-2]['version'] != version:
+        site = state.get('site')
+        if again and not site:
+            return state
+        if len(history) < (1 if again else 2) or history[-1 if again else -2]['version'] != version:
             return state
         folder = state['folder']
         _, _, stable = fetch(folder)
-        if not stable or stable != state.get('stable_commit'):
+        if not again and (not stable or stable != state.get('stable_commit')):
             raise ReleaseError('outside')
-        current, previous = history[-1]['version'], history[-2]
+        current, previous = history[-1]['version'], history[-1 if again else -2]
+        steps = {}
+        def progress(key, value):
+            steps[key] = value
+            update(directory, slug, lambda s: s['returning'].update(steps=dict(steps)))
+        if site is not None:
+            update(directory, slug, lambda s: s.update(returning={'version': version, 'sha': previous['sha'], 'again': again, 'steps': {}}))
         try:
+            if site is not None:
+                config = _site_at(folder, previous['sha'], state)
+                progress('deploy', 'running')
+                def checking():
+                    progress('deploy', 'done')
+                    progress('online', 'running')
+                _put_online(folder, previous['sha'], version, config, config['deploy'], config['url'], checking)
+                progress('online', 'done')
+                if again:
+                    return update(directory, slug, lambda s: s.update(returning=None, last={'kind': 'back', 'from': None, 'to': version}))
+                progress('stable', 'running')
             with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
                 clone = str(Path(temp) / 'repo')
                 _clone(folder, clone)
                 target = git(clone, 'commit-tree', tree(clone, previous['sha']), '-p', stable, input=f'Back to v{version}\n')
                 git(clone, 'push', 'origin', f'{target}:refs/heads/stable')
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
-            raise ReleaseError('stable', str(exc)) from exc
+            if site is None:
+                raise ReleaseError('stable', str(exc)) from exc
+            key = getattr(exc, 'key', 'stable')
+            return update(directory, slug, lambda s: s.update(returning=None, last={'kind': 'back_failed', 'to': version,
+                          'error': key, 'error_args': getattr(exc, 'params', {}), 'detail': getattr(exc, 'detail', str(exc))}))
         def finish(s):
             s['history'].pop()
-            s.update(stable_commit=target, last={'kind': 'back', 'from': current, 'to': version})
+            s.update(stable_commit=target, returning=None, last={'kind': 'back', 'from': current, 'to': version})
         return update(directory, slug, finish)

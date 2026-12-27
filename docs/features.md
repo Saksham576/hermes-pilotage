@@ -89,7 +89,7 @@ A failed read is distinguished from an empty result: the project objective offer
 
 ## Milestones
 
-A milestone is what you choose to hand to your testers: a version tag, a changelog and the `stable` branch moved to it. It needs a project folder that is a Git repository with an `origin` remote, and a [`release.test`](configuration.md#milestone-tests) command in that repository.
+A milestone is what you choose to hand to your testers: a version tag, a changelog and the `stable` branch moved to it. It needs a project folder that is a Git repository with an `origin` remote, and a [`release.test`](configuration.md#milestone-tests) command in that repository; With testers is refused without them. For a site, publishing also puts the tagged version online: see [Sites](#sites).
 
 **Stages.** Every project starts in **Building**: nothing changes and no Git command runs. In **With testers**, the project page shows the version on `stable`, the one on the default branch and what you can do. Going back to Building closes the milestone in progress (undo brings it back); `stable`, tags and history stay as they are. The stage cannot change while a publication runs.
 
@@ -107,6 +107,25 @@ The version is read from `plugin.yaml`, `package.json`, `pyproject.toml`, `Cargo
 **Urgent fix.** A milestone commit must be pushed to a branch of `origin` and contain the released version. To ship a fix without the unreleased work: branch from the released commit (not from `stable`, which may hold a « Back to » commit), fix, bump the version, push, then `pilotage draft <project> --commit <sha> …`. This works with no milestone prepared. After publishing, merge that branch into the default branch: until then, milestones from it are refused.
 
 If `stable` is moved by hand, the next milestone must contain it, and going back is refused until then.
+
+### Sites
+
+For a site With testers, the public address only changes when you publish. A project counts as a site when its `pilotage.json` has a `site` address or a [`release.site`](configuration.md#sites) block, or when the repository holds a hosting file (`wrangler.*`, `vercel.json`, `netlify.toml`, `railway.*`, `fly.toml`, `firebase.json`, `render.yaml`). `"site": false` in `release` says it is not one.
+
+**Connecting.** With testers is refused until everything below is true; the page lists what is missing.
+
+1. `release.site` names the public address and its deploy command, the preview address and its command, and one database for each (or `false`).
+2. No workflow triggered by a push deploys the site or applies its migrations. Pilotage reads `.github/workflows` only: a host that deploys by itself from the repository is caught by step 4.
+3. `<public address>/version.txt` tells the commit online, and that commit already has a deploy command. It becomes the starting point you can go back to.
+4. The preview shows a later commit of the default branch than the public address: the proof that the default branch moves one and not the other.
+
+**Preview.** `hermes -p <profile> pilotage preview <project>` puts the head of the default branch on the preview address (`--commit <sha>` for another commit, `--folder <path>` before the project is With testers). Run it after each merge, by hand or from your CI. `pilotage draft` does it for the draft's commit. Selecting another tag does not change the preview; use `--commit <sha>` to preview that version before publishing. Site tags are offered only if their site configuration is complete. A database change therefore reaches the preview's database first, and the public one at publication.
+
+**Publishing** adds two steps between the tag and `stable`: the deploy command runs in a fresh clone of the tagged commit, then Pilotage waits up to 5 minutes for the public address to answer and to show that commit. When a step fails, `stable` does not move and the page says which version is online.
+
+**Going back** runs the previous version's own deploy command, checks the address, then moves `stable`. Migrations already applied and saved data stay: write migrations the previous version can live with.
+
+**Changed outside Pilotage.** When the public address shows another version than the published one, or none, the page says so and offers to put the published version back online.
 
 ## Addresses
 

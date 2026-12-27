@@ -97,6 +97,16 @@ def release_stage(ctx, args):
         return _refusal(exc)
 
 
+@plugin.cli_command('pilotage preview', arguments=(CliArgument('slug'), CliArgument('--commit'), CliArgument('--folder')))
+def release_preview(ctx, args):
+    try:
+        version, url = _release().preview(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'],
+                                          args.get('folder'), args.get('commit'))
+        return f'Preview online: {version} {url}'
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        return _refusal(exc)
+
+
 @plugin.cli_command('pilotage draft', arguments=(CliArgument('slug'), CliArgument('--changelog-file'),
     CliArgument('--try', repeat=True), CliArgument('--commit'), CliArgument('--version')))
 def release_draft(ctx, args):

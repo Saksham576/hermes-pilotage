@@ -56,6 +56,8 @@ class Project:
         return run(self.repo, 'rev-parse', 'HEAD')
 
     def testers(self):
+        if not self.ref('refs/heads/main'):
+            self.commit()
         release.set_stage(self.state, 'example', 'testers', str(self.repo))
 
     def draft(self, sha, **kwargs):
@@ -307,6 +309,7 @@ def test_cli_stage_and_draft(tmp_path, monkeypatch):
     project, cli = Project(tmp_path), load_cli()
     ctx = SimpleNamespace(services=SimpleNamespace(profile_home=home))
     assert cli.release_stage(ctx, {'slug': 'example'}) == 'building'
+    project.commit()
     release.set_stage(state, 'example', 'testers', str(project.repo))
     assert cli.release_stage(ctx, {'slug': 'example'}) == 'testers'
     sha = project.commit('0.1.0')
@@ -373,7 +376,7 @@ def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
     assert view == {'stage': 'testers', 'error': None, 'branch': 'main', 'main': '0.1.0', 'stable': None, 'news': True,
-                    'pending': None, 'previous': None, 'published': None, 'back': None}
+                    'pending': None, 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
     pending = api.post('prepare')['pending']
     sha = api.project.commit(name='later')
