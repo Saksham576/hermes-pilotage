@@ -2,7 +2,10 @@
 
 import json
 import re
+import shutil
 from pathlib import Path
+
+import pytest
 
 PKG = Path(__file__).resolve().parent.parent
 
@@ -220,6 +223,7 @@ def test_quick_search_hides_internal_card_and_board_labels():
     assert "searchPlaceholder:'Projet ou titre de carte'" in js
 
 
+@pytest.mark.skipif(not shutil.which('node'), reason='needs node')
 def test_counted_words_agree_with_their_number():
     # « 1 attempt out of 3 », not « 1 attempts »: the noun follows the number it counts,
     # and no counted string hedges with « (s) ».
@@ -823,6 +827,7 @@ def test_expanded_triage_detail_has_row_aligned_padding():
     assert '.pilotage .triage-entry .ask{margin:0;padding:12px 14px;border-radius:var(--r-card)}' in js
 
 
+@pytest.mark.skipif(not shutil.which('node'), reason='needs node')
 def test_triage_prefix_grouping():
     js = (PKG / 'desktop' / 'plugin.js').read_text()
     assert 'function groupTriage(' in js

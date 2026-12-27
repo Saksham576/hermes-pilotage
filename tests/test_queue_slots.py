@@ -43,7 +43,7 @@ def test_fixed_writes_the_limit_and_the_cap_that_exists(env, spawn, written):
     assert reply['ok'] and (reply['status']['mode'], reply['status']['limit']) == ('fixed', 20)
     assert (kanban()['max_in_progress'], kanban().get('max_spawn')) == (20, written)
     assert '# example comment' in config().read_text() and yaml.safe_load(config().read_text())['other'] == 'keep'
-    assert stat.S_IMODE(config().stat().st_mode) == 0o640
+    assert os.name == 'nt' or stat.S_IMODE(config().stat().st_mode) == 0o640
 
 
 def test_the_running_dispatcher_takes_the_new_number(env):

@@ -57,7 +57,7 @@ def test_move_order_and_queue_permissions(comm):
     assert item['error'] is None and item['result'] is None
     path = api.data_dir() / 'communications-queue.json'
     assert json.loads(path.read_text()) == {'items':[item]}
-    assert path.stat().st_mode & 0o777 == 0o600
+    assert os.name == 'nt' or path.stat().st_mode & 0o777 == 0o600  # Windows has no POSIX modes
     r = client.post('/communications/move', json={'post_id':'c','direction':'down','scope':'all'})
     assert (r.status_code, r.json()['detail']) == (409, 'Déjà en dernier.')
     r = client.post('/communications/move', json={'post_id':'a','direction':'up','scope':'all'})
@@ -133,7 +133,7 @@ def test_discard_hides_a_draft_until_restored(comm):
     r = client.post('/communications/discard', json={'post_id':'a'})
     assert r.status_code == 200, r.text
     assert json.loads((api.data_dir() / 'discarded.json').read_text()) == {'post_ids':['a']}
-    assert (api.data_dir() / 'discarded.json').stat().st_mode & 0o777 == 0o600
+    assert os.name == 'nt' or (api.data_dir() / 'discarded.json').stat().st_mode & 0o777 == 0o600
     flags = {p['id']: p['discarded'] for p in client.get('/communications').json()['posts']}
     assert flags == {'a': True, 'b': False, 'ok': False, 's': False}  # its twin decides alone
     assert client.post('/communications/discard', json={'post_id':'a'}).status_code == 200  # idempotent

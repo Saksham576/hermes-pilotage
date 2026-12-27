@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dashboard'))
 import plugin_api
 import pilotage_load as load_limit
@@ -15,6 +17,7 @@ import pilotage_slots as slots
 
 AUTO = {'min': 4, 'max': 16, 'drop': 2, 'high': 1.5, 'swap': 85, 'rise': 1, 'calm': 10, 'low': 1.0}
 
+@pytest.mark.skipif(sys.platform == 'win32', reason='automatic desks and restarts need Linux')
 class Slots(unittest.TestCase):
     def setUp(self):
         self.home = Path(os.environ['HERMES_HOME']); self.home.mkdir(parents=True, exist_ok=True)
