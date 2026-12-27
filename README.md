@@ -40,7 +40,7 @@ The objective from the project's README, its figures against the previous week, 
 
 ### Publish a milestone to your testers
 
-Switch a project to **With testers** and its `stable` branch only moves when you publish from its page. **Prepare a milestone** asks an agent for a changelog written for testers and a list of things to try; you read, edit, then publish, or send a remark back. Publishing runs the project's own tests again, tags the version and moves `stable`; one click goes back to the previous version. See [the whole flow](docs/features.md#milestones).
+Switch a project to **With testers** and its `stable` branch only moves when you publish from its page. **Prepare a milestone** asks an agent for a changelog written for testers and a list of things to try; choose the draft or an eligible existing version tag, review its notes, then publish, or send a remark back. Publishing runs the project's own tests again, tags the version and moves `stable`; one click goes back to the previous version. See [the whole flow](docs/features.md#milestones).
 
 ### See how much runs without you
 

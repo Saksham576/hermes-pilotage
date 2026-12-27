@@ -424,6 +424,34 @@ def test_api_publish_once_then_back(api):
     assert api.post('back', {'version': '0.1.0'})['back'] == view['back'] and api.project.stable() == reverted
 
 
+def test_api_selected_tag_notes_and_publication_target(api):
+    api.post('stage', {'stage': 'testers'})
+    first = api.project.commit('0.2.0', name='feature')
+    run(api.project.repo, 'tag', '-a', 'v0.2.0', '-m', 'version', first)
+    run(api.project.repo, 'push', 'origin', 'refs/tags/v0.2.0')
+    later = api.project.commit('0.3.0', name='later')
+    release.draft(api.project.state, 'example', 'Draft for later', commit=later)
+    target, = api.view()['pending']['targets']
+    assert (target['version'], target['sha']) == ('0.2.0', first)
+    assert '- 0.2.0' in target['changelog'] and '- 0.3.0' not in target['changelog']
+    api.post('publish', {'sha': later, 'target_sha': first, 'target_version': '0.3.0', 'changelog': 'x'}, status=409)
+    api.post('publish', {'sha': later, 'target_sha': first, 'target_version': '0.2.0', 'changelog': target['changelog']})
+    view = wait_published(api)
+    assert api.project.stable() == api.project.tag('0.2.0') == first
+    assert view['published']['version'] == '0.2.0' and view['published']['changelog'] == target['changelog']
+    assert api.project.tag('0.3.0') is None
+
+
+def test_selected_tag_removed_before_publication_is_not_recreated(project):
+    project.testers()
+    sha = project.commit('0.1.0')
+    project.draft(sha)
+    release.update(project.state, 'example', lambda s: s['pending'].update(existing_tag=True))
+    pending = project.publish()['pending']
+    assert pending['error'] == 'changed'
+    assert project.stable() is None and project.tag('0.1.0') is None
+
+
 def test_api_says_why_the_repository_cannot_be_read(api):
     api.post('stage', {'stage': 'testers'})
     run(api.project.repo, 'remote', 'set-url', 'origin', str(api.project.origin) + '-gone')

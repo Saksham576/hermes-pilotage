@@ -204,6 +204,38 @@ def _eligible(folder, sha, state, stable):
         raise ReleaseError('not_contained', base=base[:7])
 
 
+def targets(folder, state, stable):
+    """Existing origin tags within the drafted milestone, with their own change summaries."""
+    pending = state['pending']
+    base = released(state, stable)
+    lines = git(folder, 'ls-remote', '--tags', 'origin')
+    refs = dict(line.split('\t', 1)[::-1] for line in lines.splitlines())
+    result = []
+    for ref, obj in refs.items():
+        match = re.fullmatch(r'refs/tags/v([0-9A-Za-z][0-9A-Za-z._-]*)', ref)
+        if not match:
+            continue
+        version = match[1]
+        sha = refs.get(ref + '^{}', obj)
+        if git(folder, 'rev-parse', '--verify', sha + '^{commit}', check=False) is None:
+            continue
+        if sha == pending['sha'] and version == pending['version']:
+            continue
+        if not ancestor(folder, sha, pending['sha']):
+            continue
+        try:
+            _eligible(folder, sha, state, stable)
+            test_command(folder, sha)
+            manifest = version_at(folder, sha)
+            if manifest and manifest != version:
+                continue
+        except ReleaseError:
+            continue
+        changes = git(folder, 'log', '--format=- %s', f'{base}..{sha}' if base else sha)
+        result.append({'sha': sha, 'version': version, 'changelog': changes})
+    return result
+
+
 def draft(directory, slug, changelog, tries=(), commit=None, version=None):
     with project_lock(directory, slug):
         state = read(directory, slug)
@@ -239,7 +271,7 @@ def draft(directory, slug, changelog, tries=(), commit=None, version=None):
         def save(s):
             s['pending'] = {'card': None, 'remark': None, **(s.get('pending') or {}),
                             'sha': sha, 'version': version, 'changelog': changelog, 'tries': list(tries),
-                            'status': 'ready', 'steps': {}, 'error': None, 'error_args': {}, 'detail': None}
+                            'status': 'ready', 'existing_tag': False, 'steps': {}, 'error': None, 'error_args': {}, 'detail': None}
         return update(directory, slug, save)
 
 
@@ -325,6 +357,8 @@ def publish(directory, slug):
         if not landed:
             _eligible(folder, sha, state, stable)
         tagged = _free_tag(folder, version, sha)
+        if pending.get('existing_tag') and tagged != sha:
+            raise ReleaseError('changed')
         command = test_command(folder, sha)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
             clone, home, notes = (str(Path(temp) / name) for name in ('repo', 'home', 'notes'))

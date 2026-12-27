@@ -12,7 +12,7 @@ const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 
 const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin, {Body} from './plugin.js';
 const log = '- Dicte ta demande à la voix, relis le texte, puis envoie-la.\\n- Ce qui t’attend passe en premier.\\n- Les blocs de code se copient dans les fiches.';
-const ready = {status:'ready',sha:'abc123',version:'3.60',changelog:log,tries:['Dicter une demande et corriger le texte','Ouvrir la vue d’ensemble sur ton téléphone'],card:{board:'default',task_id:'t_rel'},steps:[],error:null,detail:null,remark:null};
+const ready = {status:'ready',sha:'abc123',version:'3.60',changelog:log,targets:[{sha:'old123',version:'3.59',changelog:'- Ancien changement'}],tries:['Dicter une demande et corriger le texte','Ouvrir la vue d’ensemble sur ton téléphone'],card:{board:'default',task_id:'t_rel'},steps:[],error:null,detail:null,remark:null};
 const base = {stage:'testers',error:null,branch:'main',main:'3.60',stable:'3.55',news:true,pending:ready,previous:null,published:null,back:null};
 window.states = (tests,release,stable) => [{key:'tests',state:tests},{key:'release',state:release},{key:'stable',state:stable}];
 window.views = {atlas:structuredClone(base), borealis:{...structuredClone(base),pending:null,news:false,main:'1.0',stable:'1.0'}};
@@ -94,6 +94,16 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await page.evaluate(() => { window.holdRead = false; releaseRead(); });
     await say('Atlas 3.60 est prêt à publier'); await say('Rien ne sort tant que tu n’as pas validé.');
     const area = block.getByRole('textbox', {name: 'Changelog, modifiable'});
+    await block.getByRole('button', {name:'Version à publier: v3.60'}).click();
+    await block.getByRole('button', {name:'v3.59'}).click();
+    assert.equal(await area.inputValue(), '- Ancien changement');
+    await page.evaluate(() => { window.fail = true; });
+    await click('Publier la 3.59 en stable'); await block.getByRole('alert').filter({hasText:'le brouillon a changé'}).waitFor();
+    assert.deepEqual(await posted(), [{action:'publish',body:{sha:'abc123',target_sha:'old123',target_version:'3.59',changelog:'- Ancien changement'}}]);
+    await page.evaluate(() => { window.fail = false; });
+    await block.getByRole('button', {name:'Version à publier: v3.59'}).click();
+    await block.getByRole('button', {name:'v3.60', exact:true}).click();
+    assert((await area.inputValue()).includes('Dicte ta demande'));
     // The agent's own text does not pause the minute refresh.
     const before = await count('/overview'); await page.clock.fastForward(61000); await page.waitForFunction(n => calls.filter(c => c.startsWith('/overview')).length > n, before);
     await shot('ready');

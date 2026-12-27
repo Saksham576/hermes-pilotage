@@ -903,8 +903,10 @@ def release_view(slug, folder):
         if stable:
             view['stable'] = (history[-1]['version'] if stable == state.get('stable_commit')
                               else pilotage_release.version_at(folder, stable) or stable[:7])
-    except pilotage_release.ReleaseError as exc:
-        view['error'] = _tr('release_' + exc.key, **exc.params)
+        if pending and pending['status'] == 'ready':
+            view['pending']['targets'] = pilotage_release.targets(folder, state, stable)
+    except (pilotage_release.ReleaseError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        view['error'] = _tr('release_' + getattr(exc, 'key', 'unreachable'), **getattr(exc, 'params', {}))
     return view
 
 
@@ -940,6 +942,8 @@ class ReleaseStage(BaseModel):
 class ReleasePublish(BaseModel):
     sha: str
     changelog: str = Field(max_length=20000)
+    target_sha: str | None = None
+    target_version: str | None = None
 
 
 class ReleaseRevise(BaseModel):
@@ -1061,8 +1065,21 @@ def release_publish(slug: str, b: ReleasePublish):
             if state['stage'] != 'testers' or not pending or pending['sha'] != b.sha or pending['status'] == 'drafting':
                 raise HTTPException(409, _tr('release_changed'))
 
+            target = None
+            if b.target_sha is not None or b.target_version is not None:
+                try:
+                    _, _, stable = pilotage_release.fetch(folder)
+                    target = next((t for t in pilotage_release.targets(folder, state, stable)
+                                   if t['sha'] == b.target_sha and t['version'] == b.target_version), None)
+                except (pilotage_release.ReleaseError, OSError, ValueError, subprocess.SubprocessError):
+                    raise HTTPException(409, _tr('release_changed')) from None
+                if not target:
+                    raise HTTPException(409, _tr('release_changed'))
+
             def start(s):
                 s['folder'] = folder
+                if target:
+                    s['pending'].update(sha=target['sha'], version=target['version'], tries=[], existing_tag=True)
                 s['pending'].update(changelog=b.changelog, status='publishing', steps={}, error=None, error_args={}, detail=None)
 
             pilotage_release.update(directory, slug, start)
