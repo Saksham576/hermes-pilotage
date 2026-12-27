@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'dashboard'))
 import plugin_api
 import pilotage_load as mod
@@ -24,6 +26,7 @@ def test_auto_off_leaves_active_record_and_config_untouched(monkeypatch):
     assert config.read_bytes() == before and mod.record_path().read_bytes() == record
 
 
+@pytest.mark.skipif(sys.platform == 'win32', reason='automatic desks and restarts need Linux')
 def test_script_dry_apply_and_corrupt_record_from_root(tmp_path):
     import os
     import subprocess

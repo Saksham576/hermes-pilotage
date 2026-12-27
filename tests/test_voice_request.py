@@ -1,6 +1,5 @@
 import base64
 import os
-import shutil
 import subprocess
 import sys
 import types
@@ -78,7 +77,6 @@ def test_transcribe_command(env, monkeypatch, caplog, case):
         assert ('command failed' if case == 'nonzero' else 'timed out' if case == 'timeout' else 'Transcription command failed') in caplog.text  # the OS words the missing file
 
 
-@pytest.mark.skipif(not shutil.which('node'), reason='needs node')
 def test_voice_ui():
     script = r"""
 const fs=require('fs'), vm=require('vm'), assert=require('assert');

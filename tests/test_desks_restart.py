@@ -1,5 +1,6 @@
 """Restart windows with external effects replaced."""
 import contextlib
+import os
 import sqlite3
 import sys
 import tempfile
@@ -94,7 +95,7 @@ def test_real_config_roundtrip_preserves_comments(monkeypatch):
     assert mod.read_spawn() == 0
     mod.cancel()
     assert mod.read_spawn() == 4
-    assert config.read_text() == original and config.stat().st_mode & 0o777 == 0o600
+    assert config.read_text() == original and (os.name == 'nt' or config.stat().st_mode & 0o777 == 0o600)
 
 class RestartWindow(unittest.TestCase):
     def setUp(self):

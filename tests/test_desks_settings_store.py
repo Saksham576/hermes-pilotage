@@ -10,6 +10,7 @@ import plugin_api
 import pilotage_config
 
 
+@pytest.mark.skipif(sys.platform == 'win32', reason='automatic desks and restarts need Linux')
 def test_queue_defaults_and_invalid_services(monkeypatch, tmp_path):
     path = tmp_path / 'pilotage.yaml'
     monkeypatch.setenv('PILOTAGE_CONFIG', str(path))

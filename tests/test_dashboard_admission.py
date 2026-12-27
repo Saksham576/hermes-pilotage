@@ -7,6 +7,8 @@ import sqlite3
 import subprocess
 import sys
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -42,6 +44,7 @@ def test_restart_standalone_counts_running_board(tmp_path):
     assert json.loads(result.stdout)['running'] == 1
 
 
+@pytest.mark.skipif(sys.platform == 'win32', reason='automatic desks and restarts need Linux')
 def test_load_standalone_writes_hermes_config(tmp_path):
     home = tmp_path / '.hermes'
     home.mkdir()
