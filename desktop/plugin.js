@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.60.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.60.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -4854,13 +4854,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('div',{className:'next-up-list',ref:listRef},...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button','aria-current':n === at ? 'true' : undefined,onClick:() => setIndex(n)},
           h('small',null,projectName(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error && !overviewPending ? h(LoadError,{error,reload}) : h(DeckSkeleton);
     const queue = h(Queue,{onPick,refresh:data?.generated_at});
-    // What waits for the owner comes first, on every width.
-    if (part === 'deck') return h('div',{className:'overview'},deck,queue,pulse);
+    if (part === 'deck') return h('div',{className:'overview'},pulse,deck,queue);
     return h('div',{className:'overview'},
+      part === 'rest' ? null : pulse,
       part === 'rest' ? h('header',{className:'pane-bar'},
         h('button',{type:'button',className:'pane-back','aria-label':t('historyProjects'),onClick:onBack},'←'),h('h1',null,t('rackOverview'))) : deck,
       part === 'rest' ? null : queue,
-      part === 'rest' ? null : pulse,
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,icon('readme','sec-ico'),t('overviewNews')),
         data ? h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}) : !error && h(TimelineSkeleton,{rows:5,projects:true}),data && button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
