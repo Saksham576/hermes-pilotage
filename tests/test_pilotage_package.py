@@ -91,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.60.1'
+    assert version == '3.61.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -436,10 +436,11 @@ def test_no_shipped_python_reads_credential_files():
 
 
 def test_catalog_platforms_match_the_locking_code():
-    # The API and the Buffer sync lock files with fcntl (POSIX only): the package says so.
+    # Locking imports the platform-specific implementation only on that platform.
     yaml = (PKG / "plugin.yaml").read_text()
-    assert re.search(r"^platforms: \[linux, macos\]$", yaml, re.M)
-    assert "import fcntl" in (PKG / "buffer_sync.py").read_text()
+    assert re.search(r"^platforms: \[linux, macos, windows\]$", yaml, re.M)
+    lock = (PKG / "dashboard" / "pilotage_lock.py").read_text()
+    assert "import fcntl" in lock and "import msvcrt" in lock
 
 
 def test_discard_asks_for_confirmation_first():

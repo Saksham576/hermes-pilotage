@@ -21,6 +21,8 @@ The one setting kept in Hermes rather than in `pilotage.yaml`. In the Hermes app
 
 ## Desks: automatic number and restarts
 
+On Windows, automatic desk counts and restarts are not offered because they need Linux.
+
 Out of the box, the page sets a fixed number of desks or blocks them. Two options need something that runs outside the page, so they are off until you set them up:
 
 ```yaml

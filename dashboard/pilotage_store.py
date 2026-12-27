@@ -1,9 +1,10 @@
 """Locked records and guarded edits to Hermes settings."""
 import contextlib
-import fcntl
 import json
 import os
 import sys
+import subprocess
+import pilotage_lock
 import tempfile
 from pathlib import Path
 
@@ -12,8 +13,7 @@ from pathlib import Path
 def lock(path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(str(path) + '.lock', 'a') as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
+    with open(str(path) + '.lock', 'a') as stream, pilotage_lock.locked(stream):
         yield
 
 
@@ -25,7 +25,7 @@ def write(path, value):
         with os.fdopen(fd, 'w', encoding='utf-8') as stream:
             json.dump(value, stream, ensure_ascii=False, allow_nan=False)
             stream.write('\n')
-        os.replace(name, path)
+        pilotage_lock.replace(name, path)
     finally:
         if os.path.exists(name):
             os.unlink(name)
@@ -44,4 +44,7 @@ _write_kanban = None
 
 
 def exec_api(command):
-    os.execv(sys.executable, [sys.executable, str(Path(__file__).with_name('plugin_api.py')), command, *sys.argv[1:]])
+    args = [sys.executable, str(Path(__file__).with_name('plugin_api.py')), command, *sys.argv[1:]]
+    if os.name == 'nt':
+        sys.exit(subprocess.call(args))
+    os.execv(sys.executable, args)

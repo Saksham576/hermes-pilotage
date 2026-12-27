@@ -3,6 +3,7 @@ from copy import deepcopy
 import math
 import os
 import re
+import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -179,6 +180,14 @@ def _read(path):
         warnings.append('Unable to read configuration')
     config = _merge(DEFAULTS, raw if raw is not None else {}, warnings)
     restart = config['queue']['restart']
+    if sys.platform == 'win32':
+        if config['queue']['auto']:
+            config['queue']['auto'] = False
+            warnings.append('queue.auto: not available on Windows')
+        for key in ('watcher', 'gateway', 'machine'):
+            if restart[key]:
+                restart[key] = False if key == 'machine' else None
+                warnings.append(f'queue.restart.{key}: not available on Windows')
     for key in ('watcher', 'gateway'):
         value = restart[key]
         if value is not None and not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9@._-]*\.service', value):
@@ -218,6 +227,18 @@ def queue_view(value):
 def timezone_name(config):
     if config['timezone']:
         return config['timezone']
+    if sys.platform == 'win32':
+        try:
+            import ctypes
+            buffer = ctypes.create_unicode_buffer(128)
+            status = ctypes.c_int(0)
+            ctypes.CDLL('icu.dll').ucal_getDefaultTimeZone(buffer, 128, ctypes.byref(status))
+            if status.value > 0:
+                return 'UTC'
+            ZoneInfo(buffer.value)
+            return buffer.value
+        except (OSError, AttributeError, ValueError, ZoneInfoNotFoundError):
+            return 'UTC'
     try:
         local = Path('/etc/localtime').resolve().as_posix().split('/zoneinfo/', 1)[1]
         ZoneInfo(local)

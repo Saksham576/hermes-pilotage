@@ -7,9 +7,9 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.59.1-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.61.0-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.1.0-a6a6ff?labelColor=121212)
-![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS-a6a6ff?labelColor=121212)
+![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
 
 [Install](#install) · [Features](#features) · [All features](docs/features.md) · [Configuration](docs/configuration.md) · [Privacy](#what-pilotage-reads-writes-and-calls)
@@ -22,7 +22,7 @@ A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs
 hermes plugins install Zacaria/hermes-pilotage
 ```
 
-Open the Hermes dashboard or desktop app: Pilotage appears as its own tab. Updates show up in `hermes plugins check-updates` and install with `hermes plugins update pilotage`. Pilotage requires Hermes 1.1.0 or later for its Python plugin SDK and runs on Linux and macOS (it locks its files with `fcntl`, which Windows lacks). With no settings it shows every board of your install in English, with all optional modules off.
+Open the Hermes dashboard or desktop app: Pilotage appears as its own tab. Updates show up in `hermes plugins check-updates` and install with `hermes plugins update pilotage`. Pilotage requires Hermes 1.1.0 or later for its Python plugin SDK and runs on Linux, macOS and Windows. On Windows, automatic desk counts and restarts are not offered because they need Linux. With no settings it shows every board of your install in English, with all optional modules off.
 
 ## Features
 

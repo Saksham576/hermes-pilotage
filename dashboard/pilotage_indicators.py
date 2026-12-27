@@ -6,7 +6,6 @@ result and starts this file as a low-priority child when that result is missing 
 """
 import argparse
 import collections
-import fcntl
 import heapq
 import json
 import os
@@ -16,12 +15,13 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import closing
+from contextlib import closing, ExitStack
 from decimal import Decimal
 from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pilotage_lock
 from pilotage_config import home as active_home
 from pilotage_events import data_dir, root_path
 
@@ -559,7 +559,8 @@ def start_child(days, root, start_date=None, end_date=None):
     if start_date:
         args += ['--start-date', start_date, '--end-date', end_date]
     return subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,
+                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0) | getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
 
 
 def missed_goals(window, goals):
@@ -612,15 +613,17 @@ def main(api, argv=None):
     parser.add_argument('--end-date')
     args = parser.parse_args(argv)
     days, root = args.days, args.root or root_path()
-    os.nice(10)
+    if hasattr(os, 'nice'):
+        os.nice(10)
     for name in KANBAN_ENV:  # a worker's own board must not stand for every board
         os.environ.pop(name, None)
     data_dir(root).mkdir(parents=True, exist_ok=True)
     key = f'{args.start_date}_{args.end_date}' if args.start_date else days
-    with open(data_dir(root) / f'indicators-{key}.lock', 'w') as lock:
+    with ExitStack() as stack:
+        lock = stack.enter_context(open(data_dir(root) / f'indicators-{key}.lock', 'w'))
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
+            stack.enter_context(pilotage_lock.locked(lock, nonblocking=True))
+        except BlockingIOError:
             return
         result = calculate(api, days, root=root, start_date=args.start_date, end_date=args.end_date)
         with closing(turns_cache(root)) as db:

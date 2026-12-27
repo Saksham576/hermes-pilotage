@@ -15,6 +15,7 @@ import sys
 import time
 from pathlib import Path
 
+import pilotage_lock
 from pilotage_config import load_config, read_kanban, state_dir
 from pilotage_messages import MESSAGES
 from pilotage_store import exec_api, lock, write, write_kanban
@@ -48,7 +49,7 @@ def record_path():
 
 def read_record():
     try:
-        value = json.loads(record_path().read_text(encoding='utf-8'))
+        value = json.loads(pilotage_lock.read_text(record_path()))
     except FileNotFoundError:
         return {'hours': 2, 'active': None, 'last': None}
     except ValueError as exc:
@@ -124,7 +125,7 @@ def gateway_id():
     unit = _settings()['gateway']
     if not unit:
         return ''
-    result = subprocess.run(['systemctl', 'show', unit, '--property=ActiveState', '--property=InvocationID'], capture_output=True, text=True, check=True)
+    result = subprocess.run(['systemctl', 'show', unit, '--property=ActiveState', '--property=InvocationID'], capture_output=True, text=True, encoding='utf-8', errors='replace', check=True)
     fields = dict(line.split('=', 1) for line in result.stdout.splitlines() if '=' in line)
     return fields.get('InvocationID', '') if fields.get('ActiveState') == 'active' else ''
 
@@ -181,7 +182,7 @@ def ask_owner(since):
         if card[option]:
             command += ['--' + option, card[option]]
     try:
-        answer = subprocess.run(command, input=_t(f'card_{kind}_body'), capture_output=True, text=True, check=True, timeout=120)
+        answer = subprocess.run(command, input=_t(f'card_{kind}_body'), capture_output=True, text=True, encoding='utf-8', errors='replace', check=True, timeout=120)
         return json.loads(answer.stdout)['id']
     except (*ERRORS, ValueError, KeyError, TypeError) as exc:
         print(f'No card for the owner: {exc}', file=sys.stderr)

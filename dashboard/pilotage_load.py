@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 
+import pilotage_lock
 from pilotage_config import load_config, read_kanban, state_dir
 from pilotage_store import exec_api, lock, write, write_kanban
 
@@ -57,7 +58,7 @@ def measure():
         if not math.isfinite(load) or load < 0 or total < 0 or not 0 <= free <= total:
             return None
         return load, 100 * (total - free) / total if total else 0
-    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError, IndexError):
+    except (OSError, AttributeError, ValueError, KeyError, TypeError, ZeroDivisionError, IndexError):
         return None
 
 
@@ -80,7 +81,7 @@ def read_spawn():
 
 def read_record():
     try:
-        value = json.loads(record_path().read_text(encoding='utf-8'))
+        value = json.loads(pilotage_lock.read_text(record_path()))
     except FileNotFoundError:
         return {'settings': dict(DEFAULTS), 'state': {}}
     except ValueError as exc:

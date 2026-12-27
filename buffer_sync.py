@@ -5,7 +5,6 @@ Buffer is reached with ``services.mcp`` (refused until the user lists the server
 It edits scheduled posts and creates drafts; it never publishes and never deletes.
 """
 import contextvars
-import fcntl
 import importlib.util
 import json
 import logging
@@ -41,6 +40,7 @@ def _helper(name):
 
 
 _config = _helper('pilotage_config')
+pilotage_lock = _helper('pilotage_lock')
 MESSAGES = _helper('pilotage_messages').MESSAGES
 
 
@@ -91,7 +91,7 @@ def load_settings():
 
 def read(path, default):
     try:
-        with path.open(encoding='utf-8') as f: return json.load(f)
+        return json.loads(pilotage_lock.read_text(path))
     except FileNotFoundError: return default
 
 
@@ -99,10 +99,9 @@ def write(path, data):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, name = tempfile.mkstemp(dir=path.parent, prefix='.buffer-sync-')
     try:
-        os.fchmod(fd, 0o600)
         with os.fdopen(fd, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False); f.flush(); os.fsync(f.fileno())
-        os.replace(name, path)
+        pilotage_lock.replace(name, path)
     finally:
         if os.path.exists(name): os.unlink(name)
 
@@ -110,10 +109,8 @@ def write(path, data):
 @contextmanager
 def lock(path, nonblocking=False):
     fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
-    with os.fdopen(fd, 'a+') as f:
-        fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if nonblocking else 0))
-        try: yield
-        finally: fcntl.flock(f, fcntl.LOCK_UN)
+    with os.fdopen(fd, 'a+') as f, pilotage_lock.locked(f, nonblocking=nonblocking):
+        yield
 
 
 def parse_date(value):

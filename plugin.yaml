@@ -1,9 +1,9 @@
 name: pilotage
 label: Pilotage
-version: 3.60.1
+version: 3.61.0
 requires_hermes: ">=1.1.0"
-# The API and the Buffer sync lock files with fcntl, which Windows lacks.
-platforms: [linux, macos]
+# State-file locking supports Linux, macOS and Windows.
+platforms: [linux, macos, windows]
 config_schema:
   queue_view:
     type: str

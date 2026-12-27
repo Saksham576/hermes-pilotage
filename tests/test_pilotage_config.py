@@ -11,6 +11,34 @@ def load_module():
     return module
 
 
+def test_windows_disables_linux_settings(tmp_path, monkeypatch):
+    import sys
+    module = load_module()
+    path = tmp_path / 'settings.yaml'
+    monkeypatch.setattr(sys, 'platform', 'win32')
+    assert module._read(path)[1] == []
+    path.write_text('queue:\n  auto: true\n  restart:\n    watcher: watch.service\n    gateway: gateway.service\n    machine: true\n', encoding='utf-8')
+    config, warnings = module._read(path)
+    assert config['queue']['auto'] is False
+    assert config['queue']['restart'] == {'watcher': None, 'gateway': None, 'machine': False, 'notify': None}
+    assert len(warnings) == 4
+    assert all('not available on Windows' in warning for warning in warnings)
+
+
+def test_windows_timezone_uses_icu_and_falls_back(monkeypatch):
+    import ctypes
+    import sys
+    module = load_module()
+    monkeypatch.setattr(sys, 'platform', 'win32')
+    class ICU:
+        def ucal_getDefaultTimeZone(self, buffer, length, status):
+            buffer.value = 'Europe/Paris'
+    monkeypatch.setattr(ctypes, 'CDLL', lambda name: ICU())
+    assert module.timezone_name({'timezone': None}) == 'Europe/Paris'
+    monkeypatch.setattr(ctypes, 'CDLL', lambda name: (_ for _ in ()).throw(OSError()))
+    assert module.timezone_name({'timezone': None}) == 'UTC'
+
+
 def test_roots_match_hermes(tmp_path, monkeypatch):
     from hermes_constants import get_default_hermes_root
     monkeypatch.delenv('PILOTAGE_DATA_DIR', raising=False)

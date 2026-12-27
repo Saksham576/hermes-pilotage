@@ -1,7 +1,6 @@
 """Live, storage-free Pilotage view of native Hermes projects and Kanban."""
 import base64
 import binascii
-import fcntl
 import importlib.util
 import json
 import logging
@@ -68,6 +67,7 @@ for _name, _module in list(sys.modules.items()):
     if _name.startswith('pilotage_') and _name != __name__ and Path(getattr(_module, '__file__', None) or '/').parent == _here:
         del sys.modules[_name]
 sys.path.insert(0, str(_here))
+import pilotage_lock
 import pilotage_config
 from pilotage_config import load_config, queue_view, timezone_name, state_dir, communications_dir
 import pilotage_events
@@ -244,7 +244,7 @@ def deployed_version():
     """Version of the API copy running here (dashboard/manifest.json, same as plugin.yaml): the page
     compares it with its own and offers the update when it runs older."""
     try:
-        return json.loads((Path(__file__).resolve().parent / 'manifest.json').read_text())['version']
+        return json.loads((Path(__file__).resolve().parent / 'manifest.json').read_text(encoding='utf-8'))['version']
     except (OSError, ValueError, KeyError):
         return None
 
@@ -751,7 +751,7 @@ def history(day: Annotated[str, Query(pattern=r'^(\d{4}-\d{2}-\d{2})?$')] = '', 
 # Pilotage-owned project state never modifies the native projects database.
 def project_state():
     try:
-        value = json.loads((state_dir() / 'projects.json').read_text(encoding='utf-8'))
+        value = json.loads(pilotage_lock.read_text(state_dir() / 'projects.json'))
         return value if isinstance(value, dict) else {}
     except FileNotFoundError:
         return {}
@@ -761,8 +761,7 @@ def update_project_state(project_id, key, value):
     directory = state_dir()
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd = os.open(directory / 'projects.lock', os.O_CREAT | os.O_RDWR, 0o600)
-    with os.fdopen(fd, 'a+') as lock_file:
-        fcntl.flock(lock_file, fcntl.LOCK_EX)
+    with os.fdopen(fd, 'a+') as lock_file, pilotage_lock.locked(lock_file):
         state = project_state()
         entry = state.setdefault(project_id, {})
         if value is None:
@@ -773,12 +772,11 @@ def update_project_state(project_id, key, value):
             entry[key] = value
         fd, tmp = tempfile.mkstemp(prefix='.projects-', dir=directory)
         try:
-            os.fchmod(fd, 0o600)
             with os.fdopen(fd, 'w', encoding='utf-8') as out:
                 json.dump(state, out, ensure_ascii=False)
                 out.flush()
                 os.fsync(out.fileno())
-            os.replace(tmp, directory / 'projects.json')
+            pilotage_lock.replace(tmp, directory / 'projects.json')
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
@@ -1218,20 +1216,20 @@ def transcribe(b: Recording):
     if not audio or len(audio) > limit:
         raise HTTPException(400, _tr('recording_data'))
     try:
-        with tempfile.NamedTemporaryFile(suffix=ext) as recording:
-            recording.write(audio)
-            recording.flush()
+        with tempfile.TemporaryDirectory() as directory:
+            recording = Path(directory) / ('recording' + ext)
+            recording.write_bytes(audio)
             command = config()['requests']['transcribe_command']
             if command:
                 try:
-                    completed = subprocess.run([*command, recording.name], capture_output=True, encoding='utf-8', errors='replace', timeout=170)
+                    completed = subprocess.run([*command, str(recording)], capture_output=True, encoding='utf-8', errors='replace', timeout=170)
                     if completed.returncode == 0:
                         return {'text': completed.stdout.strip()}
                     logging.getLogger(__name__).warning('Transcription command failed (exit %s): %s', completed.returncode, completed.stderr[-2000:])
                 except (OSError, subprocess.TimeoutExpired) as exc:
                     logging.getLogger(__name__).warning('Transcription command failed: %s', exc)
             from speech.voice.mode import transcribe_recording
-            result = transcribe_recording(recording.name)
+            result = transcribe_recording(str(recording))
         if not result.get('success'):
             raise RuntimeError(result.get('error') or '')
         return {'text': (result.get('transcript') or '').strip()}
@@ -1270,7 +1268,7 @@ def git_show(path, filename):
         return None
     for ref in ('origin/main', 'origin/master', 'HEAD'):
         try:
-            r = subprocess.run(['git', '-C', str(path), 'show', f'{ref}:{filename}'], capture_output=True, text=True, timeout=20)
+            r = subprocess.run(['git', '-C', str(path), 'show', f'{ref}:{filename}'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20)
             if r.returncode == 0:
                 return r.stdout
         except (OSError, subprocess.TimeoutExpired):
@@ -1524,7 +1522,7 @@ def data_dir():
 
 def communication_json(path, default):
     try:
-        data = json.loads(path.read_text(encoding='utf-8'))
+        data = json.loads(pilotage_lock.read_text(path))
         return data if isinstance(data, dict) else default
     except (OSError, ValueError):
         return default
@@ -1592,8 +1590,7 @@ def set_discarded(post_id, value):
     # Pilotage-only: the draft stays untouched in Buffer, so discarding is always reversible.
     data_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
     lock_fd = os.open(data_dir() / 'communications-queue.lock', os.O_WRONLY | os.O_CREAT, 0o600)
-    with os.fdopen(lock_fd, 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with os.fdopen(lock_fd, 'w') as lock, pilotage_lock.locked(lock):
         queue = communication_json(data_dir() / 'communications-queue.json', {'items': []})
         if value and any(i.get('state') in ('pending', 'creating') and post_id in [(i.get('args') or {}).get(k) for k in ('a', 'b', 'post_id')]
                          for i in queue.get('items', []) if isinstance(i, dict)):
@@ -1603,7 +1600,7 @@ def set_discarded(post_id, value):
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as out:
                 json.dump({'post_ids': ids}, out, ensure_ascii=False)
-            os.replace(tmp, data_dir() / 'discarded.json')
+            pilotage_lock.replace(tmp, data_dir() / 'discarded.json')
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
@@ -1621,8 +1618,7 @@ def due_time(post):
 def enqueue_communication(kind, args, check_ids=()):
     data_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
     lock_fd = os.open(data_dir() / 'communications-queue.lock', os.O_WRONLY | os.O_CREAT, 0o600)
-    with os.fdopen(lock_fd, 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with os.fdopen(lock_fd, 'w') as lock, pilotage_lock.locked(lock):
         path = data_dir() / 'communications-queue.json'
         queue = communication_json(path, {'items': []})
         items = queue.setdefault('items', [])
@@ -1638,7 +1634,7 @@ def enqueue_communication(kind, args, check_ids=()):
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as out:
                 json.dump(queue, out, ensure_ascii=False)
-            os.replace(tmp, path)
+            pilotage_lock.replace(tmp, path)
         finally:
             if os.path.exists(tmp):
                 os.unlink(tmp)
@@ -1721,7 +1717,7 @@ def products():
 def remote_url(p):
     if not p or not p.primary_path: return None
     try:
-        r = subprocess.run(['git','-C',str(p.primary_path),'remote','get-url','origin'],capture_output=True,text=True,timeout=5)
+        r = subprocess.run(['git','-C',str(p.primary_path),'remote','get-url','origin'],capture_output=True,text=True, encoding='utf-8', errors='replace',timeout=5)
         url = r.stdout.strip() if r.returncode == 0 else ''
         url = re.sub(r'^git@github\.com:', 'https://github.com/', url)
         url = re.sub(r'^ssh://git@github\.com/', 'https://github.com/', url)

@@ -1,6 +1,5 @@
 """The Buffer sync through a fake plugin context: no real Buffer, model or Hermes home."""
 import copy
-import fcntl
 import importlib.util
 import json
 import os
@@ -291,8 +290,8 @@ def test_change_queued_while_reading_is_applied_in_the_same_run(env):
 
 
 def test_lock(env):
-    with (env/'buffer-sync.lock').open('w') as f:
-        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); b = Buffer()
+    with (env/'buffer-sync.lock').open('w') as f, s.pilotage_lock.locked(f, nonblocking=True):
+        b = Buffer()
         assert 'already running' in run(b) and not b.calls
         assert s.start(Ctx(b)) == {'started': True} and not b.calls  # it waits for the other process
     finish()
