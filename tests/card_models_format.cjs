@@ -11,10 +11,14 @@ const ctx = {config:{language:'en'}, API:'/api/', SDK:{fetchJSON:async url => {
   return {cards:Object.fromEntries(keys.map(key => [key,{models:[{model:'example',turns:1}]}]))};
 }}, setTimeout:fn => (timers.push(fn), timers.length), Map, Set, Date, Object, Array, Number, String, Promise};
 const indValue = src.slice(src.indexOf('  const indValue = '), src.indexOf('  const indRead = '));
-vm.runInNewContext(i18n + indValue + models + '\nthis.summary=modelSummary; this.queue=queueCardModels; this.config=config;',ctx);
+const marks = src.slice(src.indexOf('  const PROVIDERS = '), src.indexOf('  // The provider\'s logo'));
+vm.runInNewContext(i18n + indValue + marks + models + '\nthis.pretty=prettyModel; this.provider=id => (PROVIDERS.find(([re]) => re.test(id)) || [])[1]; this.summary=modelSummary; this.queue=queueCardModels; this.config=config;',ctx);
 assert.equal(ctx.summary({models:[{model:'claude-opus-5-6',turns:17,thinking:2,tokens:2100000}]}), 'claude-opus-5-6 · 17 turns · normal thinking · 2.1M\u00a0tokens');
 assert.equal(ctx.summary({models:[{model:'alpha',turns:1},{model:'beta',turns:2}],unmeasured:3}), 'alpha · 1 turn\nbeta · 2 turns\nnot measured · 3 turns');
 assert.equal(ctx.summary({models:[]}), 'Model not measured');
+assert.deepEqual(['claude-sonnet-5-6','claude-opus-5-5[1m]','claude-haiku-5-5','claude-opus-5','gpt-6[1m]'].map(ctx.pretty), ['Sonnet 5.6','Opus 5.5','Haiku 5.5','claude-opus-5','gpt-6']);
+assert.deepEqual(['anthropic/claude-fable-5','gpt-6','o3','openai/o4-mini','gemini-3','grok-5','qwen3','deepseek-v4','codestral-2','kimi-k3','some-local-model'].map(ctx.provider),
+  ['claude','openai','openai','openai','gemini','grok','qwen','deepseek','mistral','kimi',undefined]);
 ctx.config.language='fr';
 assert.equal(ctx.summary({models:[{model:'alpha',turns:1,thinking:3,efforts:['high'],tokens:2100000}]}), 'alpha · 1 tour · réflexion intense (effort high) · 2,1\u00a0M\u00a0tokens');
 assert.equal(ctx.summary({models:[{model:'alpha',turns:1,efforts:['high']},{model:'beta',turns:2}]}), 'alpha · 1 tour (effort high)\nbeta · 2 tours');

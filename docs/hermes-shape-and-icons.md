@@ -12,6 +12,8 @@ The page follows the client. As of Hermes `3158e0779a`, the portal radius tokens
 
 Icons use `HOST` → `sdk.icons`, then `PIXEL` → `sdk.PixelIcon` in the portal shell, otherwise inline Lucide paths. LinkedIn and X show the bold text marks « in » and « 𝕏 » in the accent colour (owner choice, 16 Dec 2026); Facebook and Instagram brand logos remain inline. The portal shell can change while the page is open.
 
+The provider marks in front of a model name (Claude, OpenAI, Gemini, Grok, Qwen, DeepSeek, Mistral, Kimi) are inline paths from [LobeHub Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.107.0, MIT, © LobeHub), so no request leaves the page. Brand colours are mixed with the ink; an unknown model shows a plain chip.
+
 ## Loading states
 
 Each read should show `sk` / `loadingBox` shaped like its component from the first frame. Keep old content with a small skeleton during refresh; distinguish errors from empty results. Glints run even under reduced motion.

@@ -15,9 +15,9 @@ def test_usage_definitions_are_visible_in_both_frontends():
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
 const h = (type, props, ...kids) => ({type, props:props || {}, kids});
 const flatten = x => x == null || x === false ? '' : typeof x === 'object' ? (x.kids || []).map(flatten).join(' ') : String(x);
-const ctx = {h, text:x=>x, t:(key,args)=>key === 'usageSource' ? 'Source: '+args.source : key, metrics:[['visites','visites'],['actions','actions'],['inscrits','inscrits']],
+const ctx = {h, text:x=>x, t:(key,args)=>key === 'usageSource' || key === 'figureSource' ? 'Source: '+args.source : key, metrics:[['visites','visites'],['actions','actions'],['inscrits','inscrits']],
   measured:k=>!!k && !k.missing && k.week != null, Flap:()=>{}, button:()=>null, sk:()=>null, formatTime:()=>'', Date,
-  useState:init=>[init,()=>{}], icon:()=>null, stateIcon:()=>null, linked:x=>[x], webUrl:()=>false};
+  useState:init=>[init,()=>{}], projectName:x=>x, icon:()=>null, stateIcon:()=>null, linked:x=>[x], webUrl:()=>false};
 const src = fs.readFileSync(process.argv[1], 'utf8');
 const board = src.slice(src.indexOf('  function Board('),src.indexOf('  const mine ='));
 const aspect = src.slice(src.indexOf('  function Aspect('),src.indexOf('  // A next-up card:'));
@@ -35,9 +35,15 @@ assert.equal(headings.find(x=>x.props.key === 'inscrits').props.title, 'inscrits
 assert.equal(headings.find(x=>x.props.key === 'actions').props.title, undefined);
 const rows=tree.kids.flat(Infinity).filter(x=>x && x.props && /board-row/.test(x.props.className||''));
 assert.equal(rows.length,3);
-assert(flatten(rows[0]).includes('Lessons completed') && !flatten(rows[0]).includes('Events received'));
-assert(flatten(rows[1]).includes('Events received') && !flatten(rows[1]).includes('Lessons completed'));
-assert(flatten(rows[2]).includes('definitionMissing') && flatten(rows[2]).includes('custom-db'));
+// The definition is in the cell title and under « How it is computed », not repeated on each row.
+const usage=row=>row.kids.flat(Infinity).find(x=>x && x.props && x.props['data-metric'] === 'actions').props.title;
+assert.equal(usage(rows[0]),'Lessons completed'); assert.equal(usage(rows[1]),'Events received');
+assert(!flatten(rows[0]).includes('Lessons completed'));
+const how=tree.kids.flat(Infinity).find(x=>x && x.props && x.props.className === 'figures-how');
+const lists=how.kids.flat(Infinity).filter(x=>x && x.type === 'dl');
+assert(flatten(lists[0]).includes('Lessons completed') && !flatten(lists[0]).includes('Events received'));
+assert(flatten(lists[1]).includes('Events received'));
+assert(flatten(lists[2]).includes('definitionMissing'));
 let item={key:'usage',state:'ok',label:'Usage',summary:'',numbers:[],checks:[],cards:[],links:[],about:products[0].kpis.actions.about};
 assert(flatten(ctx.Aspect({item})).includes('Lessons completed'));
 item.about={counts:null,source:'custom-db'};
