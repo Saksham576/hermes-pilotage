@@ -513,14 +513,97 @@ def test_api_unpublished_titles_follow_stable_and_deliverable(api):
     p.commit(name='other')
     (p.repo / 'web/wip').write_text('x')
     run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'WIP: unfinished')
-    run(p.repo, 'checkout', '-b', 'side', base)
+    run(p.repo, 'checkout', '-b', 'example/t_abcdef12-side', base)
     (p.repo / 'web/side').write_text('side')
     run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'Side feature')
-    run(p.repo, 'checkout', 'main'); run(p.repo, 'merge', '--no-ff', 'side', '-m', 'Merge side')
+    run(p.repo, 'checkout', 'main'); run(p.repo, 'merge', '--no-ff', 'example/t_abcdef12-side', '-m', 'Merge side')
     run(p.repo, 'push', 'origin', 'main')
     assert api.view()['unpublished'] == ['Side feature', 'other', 'Add web feature']
     named = api.client.get('/projects/example/release?deliverable=web').json()
     assert named['unpublished'] == ['Side feature', 'Add web feature']
+    assert named['unpublished_tickets'] == ['t_abcdef12', None]
+    assert api.view()['unpublished_tickets'] == ['t_abcdef12', None, None]
+
+
+def test_unpublished_ticket_refs_from_real_branches_only(api):
+    p = api.project
+    base = p.commit(name='baseline')
+    run(p.origin, 'update-ref', 'refs/heads/stable', base)
+    api.post('stage', {'stage': 'testers'})
+    run(p.repo, 'checkout', '-b', 'example/t_abcdef12-feature')
+    feature = p.commit(name='feature', branch='example/t_abcdef12-feature')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'example/t_abcdef12-feature', '-m', 'Merge feature')
+    p.commit(name='title t_deadbeef')
+    view = api.view()
+    assert view['unpublished'] == ['title t_deadbeef', 'feature']
+    assert view['unpublished_tickets'] == [None, 't_abcdef12']
+    run(p.repo, 'branch', 'example/t_12345678-conflict', feature)
+    assert api.view()['unpublished_tickets'] == [None, None]
+    run(p.repo, 'branch', '-D', 'example/t_12345678-conflict', 'example/t_abcdef12-feature')
+    run(p.origin, 'update-ref', '-d', 'refs/heads/example/t_abcdef12-feature')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/example/t_abcdef12-feature')
+    assert api.view()['unpublished_tickets'] == [None, None]
+
+
+def test_unpublished_tickets_from_deleted_merge_branches(api):
+    p = api.project
+    base = p.commit(name='baseline')
+    run(p.origin, 'update-ref', 'refs/heads/stable', base)
+    api.post('stage', {'stage': 'testers'})
+    p.commit(name='existing main')
+    run(p.repo, 'checkout', '-b', 'different-prefix/t_12345678-first', base)
+    p.commit(name='first ticket', branch='different-prefix/t_12345678-first')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'different-prefix/t_12345678-first')
+    run(p.repo, 'branch', '-D', 'different-prefix/t_12345678-first')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/different-prefix/t_12345678-first')
+    run(p.repo, 'checkout', '-b', 'other/t_abcdef12-second')
+    p.commit(name='second ticket', branch='other/t_abcdef12-second')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'origin/other/t_abcdef12-second')
+    run(p.repo, 'branch', '-D', 'other/t_abcdef12-second')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/other/t_abcdef12-second')
+    run(p.repo, 'push', 'origin', 'main')
+    view = api.view()
+    assert dict(zip(view['unpublished'], view['unpublished_tickets'])) == {
+        'existing main': None, 'first ticket': 't_12345678', 'second ticket': 't_abcdef12'}
+
+
+def test_unpublished_ticket_live_branch_prefix_need_not_match_project(project):
+    p = project
+    base = p.commit(name='baseline')
+    run(p.repo, 'checkout', '-b', 'different/t_12345678-feature')
+    p.commit(name='feature', branch='different/t_12345678-feature')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'different/t_12345678-feature', '-m', 'Merge feature')
+    head = run(p.repo, 'rev-parse', 'HEAD')
+    assert release.unpublished_tickets(p.repo, base, head, 'example') == ['t_12345678']
+
+
+def test_unpublished_ticket_merge_ambiguity_and_noncanonical_titles(project):
+    p = project
+    base = p.commit(name='baseline')
+    run(p.repo, 'checkout', '-b', 'different/t_12345678-first')
+    shared = p.commit(name='shared', branch='different/t_12345678-first')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'different/t_12345678-first')
+    run(p.repo, 'branch', '-D', 'different/t_12345678-first')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/different/t_12345678-first')
+    run(p.repo, 'checkout', '-b', 'another/t_abcdef12-conflict', base)
+    run(p.repo, 'merge', '--no-ff', shared, '-m', "Merge branch 'another/t_abcdef12-conflict'")
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'another/t_abcdef12-conflict')
+    run(p.repo, 'branch', '-D', 'another/t_abcdef12-conflict')
+    run(p.repo, 'checkout', '-b', 'other/t_87654321-fake')
+    p.commit(name='untrusted', branch='other/t_87654321-fake')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'other/t_87654321-fake', '-m', 'Merge feature t_87654321')
+    run(p.repo, 'branch', '-D', 'other/t_87654321-fake')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/other/t_87654321-fake')
+    head = run(p.repo, 'rev-parse', 'HEAD')
+    assert dict(zip(release.unpublished(p.repo, base, head), release.unpublished_tickets(p.repo, base, head, 'example'))) == {
+        'shared': None, 'untrusted': None}
 
 
 def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
@@ -623,8 +706,8 @@ def test_api_commit_links(api, monkeypatch):
 
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
-    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
-                    'pending': None, 'unpublished': [], 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
+    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_sha': api.project.ref('refs/heads/main'), 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
+                    'pending': None, 'unpublished': [], 'unpublished_tickets': [], 'previous': None, 'history': [], 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
     pending = api.post('prepare')['pending']
     sha = api.project.commit(name='later')
@@ -687,6 +770,7 @@ def test_api_publish_once_then_back(api):
     view = wait_published(api)
     assert view['pending'] is None and api.project.runs.read_text() == 'x'
     assert (view['stable'], view['news'], view['published']['changelog']) == ('0.1.0', False, 'Edited')
+    assert view['history'] == [{'version': '0.1.0', 'sha': sha, 'changelog': 'Edited', 'at': view['history'][0]['at']}]
     api.post('prepare', status=409)
     (api.project.repo / 'VERSION').write_text('0.2.0')
     second = api.project.commit(name='second')
