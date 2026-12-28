@@ -75,14 +75,14 @@ import pilotage_indicators
 import pilotage_queue
 import pilotage_models
 import pilotage_load
-import pilotage_restart
+import pilotage_block
 import pilotage_store
 import pilotage_release
 pilotage_config.host_home = pilotage_events._paths.host_home = get_hermes_home
 pilotage_config.host_data_dir = lambda: plugin_data_dir('pilotage')
 pilotage_indicators.store_path = lambda home: store_location(profile_scope(home=home))
-pilotage_restart.boards_root = lambda: kb.boards_root()
-pilotage_restart.kanban_home = lambda: kb.kanban_home()
+pilotage_block.boards_root = lambda: kb.boards_root()
+pilotage_block.kanban_home = lambda: kb.kanban_home()
 
 
 def _write_kanban(values, expected):
@@ -120,7 +120,7 @@ for _dependency in ('config_module', 'config_store'):
         setattr(pilotage_queue, _dependency, globals()[_dependency])
 pilotage_models.kb = kb
 pilotage_indicators.get_pricing_entry = lambda *args, **kwargs: usage_pricing.get_pricing_entry(*args, **kwargs)
-from pilotage_urls import fetch, legal_url, web_url
+from pilotage_urls import authenticated_open, fetch, legal_url, web_url
 from agent.secret_scope import get_secret
 
 router = APIRouter()
@@ -1633,7 +1633,7 @@ def cf_request(token, path, body=None):
         raise RuntimeError('jeton absent')
     req = urllib.request.Request(CF_API + path, data=json.dumps(body).encode() if body is not None else None,
         headers={'Authorization':'Bearer ' + token, 'Content-Type':'application/json', 'User-Agent':'hermes-pilotage'})
-    with urllib.request.urlopen(req, timeout=5) as response:
+    with authenticated_open(req, timeout=5) as response:
         data = json.load(response)
     if data.get('success') is False or data.get('errors'):
         raise RuntimeError('Cloudflare indisponible')
@@ -2247,7 +2247,7 @@ if __name__ == '__main__':
         pilotage_indicators.main(sys.modules[__name__], args)
     elif command == 'load':
         sys.exit(pilotage_load.main(args))
-    elif command == 'restart':
-        sys.exit(pilotage_restart.main(args))
+    elif command == 'block':
+        sys.exit(pilotage_block.main(args))
     else:
         sys.exit(f'Unknown command: {command}')

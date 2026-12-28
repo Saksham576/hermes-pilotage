@@ -98,6 +98,17 @@ class _PublicHTTPSHandler(urllib.request.HTTPSHandler):
         return self.do_open(_PublicHTTPSConnection, req, context=self._context)
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, 'refused authenticated redirect', headers, fp)
+
+
+def authenticated_open(req, *, timeout=5):
+    if not web_url(req.full_url) or urllib.parse.urlsplit(req.full_url).scheme.lower() != 'https':
+        raise ValueError('authenticated requests require HTTPS')
+    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+
+
 class _RedirectHandler(urllib.request.HTTPRedirectHandler):
     def __init__(self, allow_private):
         self.allow_private = allow_private

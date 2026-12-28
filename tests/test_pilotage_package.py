@@ -7,6 +7,13 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_shipped_text_has_no_restart_commands():
+    forbidden = re.compile(r'\b(?:systemctl|reboot|launchctl)\b|\bgateway\s+restart\b|\bshutdown\s+-r\b', re.IGNORECASE)
+    for path in PKG.rglob('*'):
+        if path.is_file() and path.suffix in {'.py', '.js', '.json', '.yaml', '.sh'} and not any(part in {'tests', 'docs', '.git', '__pycache__'} for part in path.relative_to(PKG).parts):
+            assert not forbidden.search(path.read_text(encoding='utf-8')), str(path)
+
+
 def test_queue_house_browser():
     import os, shutil, subprocess
     import pytest

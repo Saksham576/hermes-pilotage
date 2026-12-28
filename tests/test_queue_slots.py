@@ -31,7 +31,7 @@ def send(client, **params):
 
 
 def block(client):
-    return send(client, mode='blocked', restart=None)
+    return send(client, mode='blocked')
 
 
 @pytest.mark.parametrize('spawn,written', [(None, None), (4, 20)])
@@ -71,7 +71,7 @@ def test_blocked_survives_a_restart_and_resume_gives_back_the_same(env, monkeypa
     with kbc.connect_closing(board='default') as conn:
         conn.execute("UPDATE tasks SET status='running' WHERE id=?", (tid,))
     status = block(client)['status']
-    assert (status['mode'], status['running'], status['auto'], status['targets']) == ('blocked', 1, None, [])
+    assert (status['mode'], status['running'], status['auto']) == ('blocked', 1, None)
     assert status['block']['since'] and status['block']['before'] == {'mode': 'fixed', 'limit': 12}
     assert kanban() == {'max_in_progress': 12, 'max_spawn': 0}, 'never max_in_progress 0: Hermes reads it as not set'
     with kbc.connect_closing(board='default') as conn:

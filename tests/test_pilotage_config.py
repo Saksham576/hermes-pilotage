@@ -20,8 +20,8 @@ def test_windows_disables_linux_settings(tmp_path, monkeypatch):
     path.write_text('queue:\n  auto: true\n  restart:\n    watcher: watch.service\n    gateway: gateway.service\n    machine: true\n', encoding='utf-8')
     config, warnings = module._read(path)
     assert config['queue']['auto'] is False
-    assert config['queue']['restart'] == {'watcher': None, 'gateway': None, 'machine': False, 'notify': None}
-    assert len(warnings) == 4
+    assert 'restart' not in config['queue']
+    assert len(warnings) == 1
     assert all('not available on Windows' in warning for warning in warnings)
 
 
