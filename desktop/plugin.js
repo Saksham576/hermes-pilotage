@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.64.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.64.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -5187,7 +5187,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const track = h('div',{className:'release-track'},
       h('span',null,'stable',h('b',null,view.stable || t('relNone'))),
       h('span',{className:'release-line','aria-hidden':true},h('i',{style:{width:filled * 100 + '%'}})),
-      h('span',null,view.branch,h('b',null,view.main)));
+      h('span',null,status === 'ready' && !asking && !returning && !view.error
+        ? h(Fragment,null,h('span',{className:'release-track-label'},version === view.main ? view.branch : t('relTag')),h(Menu,{label:version,ariaLabel:t('relTag') + ': v' + version,disabled:busy},
+          ...[{sha:pending.sha,version:pending.version},...(pending.targets || [])].map(item => h('button',{key:item.sha + ':' + item.version,type:'button',className:'btn',onClick:()=>setSelected(item.sha === pending.sha && item.version === pending.version ? null : item.sha + ':' + item.version)},'v' + item.version))))
+        : h(Fragment,null,view.branch,h('b',null,view.main))));
     const stepList = h('ol',{className:'release-steps'},...steps.map(s => h('li',{key:s.key,className:'is-' + s.state},
       h('i',{role:'img','aria-label':t('relState_' + s.state)},{done:'✓',running:'●',failed:'✕',waiting:'○'}[s.state]),
       h('span',null,text(t('relStep_' + s.key,{version}))))));
@@ -5207,9 +5210,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       actions = [act(t('relCancel'), () => post('cancel',{}))];
     } else if (status === 'ready') {
       top = head(t(site ? 'siteReady' : 'relReadyTitle',{name,version}), t('relNothingOut'));
-      body = [h('div',{key:'tag'},h('h3',null,t('relTag')),h(Menu,{label:'v' + version,ariaLabel:t('relTag') + ': v' + version,disabled:busy},
-          ...[{sha:pending.sha,version:pending.version},...(pending.targets || [])].map(item => h('button',{key:item.sha + ':' + item.version,type:'button',className:'btn',onClick:()=>setSelected(item.sha === pending.sha && item.version === pending.version ? null : item.sha + ':' + item.version)},'v' + item.version)))),
-        target && h('p',{key:'help',className:'release-soft'},t('relTagHelp')),
+      body = [target && h('p',{key:'help',className:'release-soft'},t('relTagHelp')),
         h('h3',{key:'l'},h('label',{htmlFor:'release-log-' + slug},t('relChangelog'))),
         // data-clean: the agent's own text must not pause the page's refresh like a reply being written.
         h('textarea',{key:'t',id:'release-log-' + slug,className:'release-log',value:log,'data-clean':log === initialLog || undefined,onChange:e => setLog(e.target.value)}),
@@ -5856,6 +5857,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .release-track:first-child{margin-top:0}
 .pilotage .release-track b{display:block;color:var(--ink);font-size:16px}
 .pilotage .release-track>span:last-child{text-align:right}
+.pilotage .release-track-label{display:block}
+.pilotage .release-track .menu{display:inline-block}
+.pilotage .release-track .menu>button{min-height:44px;padding:0 10px;color:var(--ink);font-size:16px;font-weight:700}
+.pilotage .release-track:has(.menu) b{display:flex;align-items:center;min-height:44px}
+.pilotage .release-track .menu>button::after{content:'▾';margin-left:6px}
+.pilotage .release-track .menu-list button{display:flex;min-height:44px;text-align:left}
 .pilotage .release-line{height:2px;background:var(--line);position:relative}
 .pilotage .release-line i{position:absolute;inset:0 auto 0 0;background:var(--ok);transition:width 2.4s ease}
 .pilotage .section.release textarea{display:block;width:100%;box-sizing:border-box;field-sizing:content;min-height:124px !important;max-height:420px;border-radius:var(--r-control);line-height:1.6;resize:vertical}
