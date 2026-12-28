@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.64.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.65.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -3317,13 +3317,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   function Composer({onSend, busy, menu, placeholder, autoFocus, draft}) {
     const [value,setValue,clearValue] = useDraft(draft), pick = useImages(busy,draft), {images, reading} = pick;
-    const area = useRef(null), sending = useRef(false);
+    const area = useRef(null), sending = useRef(false), voice = useVoice(spoken=>setValue(value ? value + '\n' + spoken : spoken),busy);
     const grow = el => { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight,192) + 'px'; };
-    useEffect(() => { if (value) grow(area.current); }, []); // a restored draft opens at its height
+    useEffect(() => { if (value) grow(area.current); }, [value]);
     // Empty field, no image: the send button reads « OK » and one click answers « OK » (owner, 18/12).
     const empty = !value.trim() && !images.length;
     async function send(quick) {
-      if (busy || reading || sending.current || (!quick && empty)) return;
+      if (busy || voice.active || reading || sending.current || (!quick && empty)) return;
       sending.current = true;
       try {
         const ok = await onSend(quick ? 'OK' : value, quick ? [] : pick.payload(), quick);
@@ -3331,11 +3331,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       } finally { sending.current = false; }
     }
     return h('div',{className:'composer',...pick.zone},
-      pick.thumbs,
+      pick.thumbs, voice.status,
       h('div',{className:'composer-row'},pick.input,
-        pick.button,
+        pick.button, config.modules.requests && voice.mic,
         h('textarea',{ref:area,rows:1,value,autoFocus,disabled:busy,placeholder,onChange:e=>{setValue(e.target.value);grow(e.target);},onKeyDown:e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send(false);}}}),
-        menu, h('button',{type:'button',className:'composer-btn composer-send'+(empty ? ' composer-ok' : ''),'aria-label':t(empty ? 'replyOk' : 'sendUnblock'),title:t(empty ? 'replyOk' : 'sendUnblock'),disabled:busy || reading,onClick:()=>send(empty)},empty ? 'OK' : icon('send-arrow'))),
+        menu, h('button',{type:'button',className:'composer-btn composer-send'+(empty ? ' composer-ok' : ''),'aria-label':t(empty ? 'replyOk' : 'sendUnblock'),title:t(empty ? 'replyOk' : 'sendUnblock'),disabled:busy || reading || voice.active,onClick:()=>send(empty)},empty ? 'OK' : icon('send-arrow'))),
+      voice.error && h('div',{className:'composer-error',role:'alert'},voice.error),
       pick.error && h('div',{className:'composer-error',role:'alert'},pick.error));
   }
   // Images picked for a reply or a request (button, paste, drop): at most 4, PNG/JPEG/GIF/WebP, 10 MB each.
@@ -3401,7 +3402,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     return h('div',{ref:rowRef,className:'ask' + (mode === 'reply' || mode === 'abandon' ? ' open' : '')},...head,acts,...panels);
   }
 
-  function useVoice(onText) {
+  function useVoice(onText, disabled) {
     const [state,setState] = useState('idle'), [seconds,setSeconds] = useState(0), [error,setError] = useState('');
     const current = useRef({generation:0, stream:null, recorder:null, timer:null}), callback = useRef(onText);
     callback.current = onText;
@@ -3434,7 +3435,10 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         c.timer=setInterval(()=>{ elapsed++; setSeconds(elapsed); if(elapsed>=300) { clearInterval(c.timer); setState('transcribing'); recorder.stop(); release(); } },1000);
       } catch(e) { if(generation!==c.generation) return; release(); setState('idle'); setError(t(e.name==='NotAllowedError'||e.name==='SecurityError'?'voiceBlocked':e.name==='NotFoundError'?'voiceMissing':'voiceUnavailable')); }
     }
-    return {state,seconds,error,start,stop,cancel};
+    const active = state !== 'idle';
+    const mic = typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined' && h('button',{type:'button',className:'composer-btn','aria-label':t('voiceRecord'),title:t('voiceRecord'),disabled:disabled || active,onClick:start},icon('mic'));
+    const status = state === 'recording' ? h('div',{className:'voice-row'},h('span',{className:'voice-dot','aria-hidden':true}),h('span',null,t('voiceRecording',{time:Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')})),button(t('voiceStop'),stop,'btn'),button(t('voiceCancel'),cancel,'btn')) : state === 'transcribing' && loadingBox(t('voiceTranscribing'),'voice-loading',h('span',null,t('voiceTranscribing')),sk('100%'),sk('75%'));
+    return {state,seconds,error,start,stop,cancel,active,mic,status};
   }
   function Ask({projects, reload, loading, home = '', page}) {
     // A request being written survives a reload: its panel reopens with the text and the project.
@@ -3442,13 +3446,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const [value,setValue,clearValue] = useDraft('request' + suffix), [project,setProject] = useDraft('request-project' + suffix, home);
     const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
     // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
-    const area = useRef(null), pick = useImages(pending), voice = useVoice(spoken=>setValue(value ? value + '\n' + spoken : spoken));
-    const voiceBusy = voice.state !== 'idle';
+    const area = useRef(null), pick = useImages(pending), voice = useVoice(spoken=>setValue(value ? value + '\n' + spoken : spoken),pending);
     useEffect(()=>{ if(area.current) { area.current.style.height='auto'; area.current.style.height=Math.min(area.current.scrollHeight, window.innerHeight * .4)+'px'; } },[value,open]);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
     useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') close();}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open,voice.state]);
     async function send() {
-      if (voiceBusy || pending || pick.reading || !value.trim()) return;
+      if (voice.active || pending || pick.reading || !value.trim()) return;
       setPending(true); setMessage('');
       try {
         const r = await SDK.fetchJSON(API + 'feedback', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:value,project:project || null,images:pick.payload(),page:page ? page() : undefined})});
@@ -3464,17 +3467,16 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},t('requestSent')),h('p',null,text(t('requestFollowup'))),
             h('div',{className:'ask-row'},h('span',{className:'ask-card'},t('cardPrefix'),cardId(sent.board,sent.task_id)),button(t('another'),()=>setSent(null),'btn'))) :
         h('div',{className:'ask-form',...pick.zone},
-          h('textarea',{ref:area,value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if(!voiceBusy) send(); }}}),
+          h('textarea',{ref:area,value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if(!voice.active) send(); }}}),
           pick.thumbs,
-          voice.state === 'recording' && h('div',{className:'voice-row'},h('span',{className:'voice-dot','aria-hidden':true}),h('span',null,t('voiceRecording',{time:Math.floor(voice.seconds/60)+':'+String(voice.seconds%60).padStart(2,'0')})),button(t('voiceStop'),voice.stop,'btn'),button(t('voiceCancel'),voice.cancel,'btn')),
-          voice.state === 'transcribing' && loadingBox(t('voiceTranscribing'),'voice-loading',h('span',null,t('voiceTranscribing')),sk('100%'),sk('75%')),
+          voice.status,
           h('div',{className:'ask-tools'},pick.input,pick.button,
-            typeof navigator !== 'undefined' && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined' && h('button',{type:'button',className:'composer-btn','aria-label':t('voiceRecord'),title:t('voiceRecord'),disabled:pending || voiceBusy,onClick:voice.start},icon('mic')),
+            voice.mic,
             h(ProjectPicker,{loading,projects:[{slug:'',name:t('noProject')},...projects],selected:[project],onChange:values=>setProject(values[0]),open:pickerOpen,setOpen:setPickerOpen,single:true,disabled:pending,onKeyboardSelect:()=>area.current && area.current.focus()})),
           voice.error && h('p',{className:'ask-err',role:'alert'},voice.error),
           pick.error && h('p',{className:'ask-err',role:'alert'},pick.error),
           message && h('p',{className:'ask-err',role:'alert'},text(message)),
-          button(pending ? t('sending') : t('send'),send,'btn primary',pending || voiceBusy || pick.reading || !value.trim()))),
+          button(pending ? t('sending') : t('send'),send,'btn primary',pending || voice.active || pick.reading || !value.trim()))),
       h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? t('close') : text(t('requestOpen'))));
   }
   function RequestForm({project}) {
@@ -5642,6 +5644,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .pane-waiting .ask>.card-top>.card-id{grid-column:2;order:1;justify-self:end}
 .pilotage .composer textarea::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pilotage .deck .composer .menu-list{left:auto;right:0;min-width:150px}
+/* A reply being written or dictated: the deck grows instead of spilling over its arrows; on a phone the text takes a whole row. */
+.pilotage .overview .deck:has(.composer textarea:not(:placeholder-shown),.composer-images,.voice-row,.voice-loading,.composer-error){height:auto;min-height:260px}
+@media(max-width:760px){.pilotage .composer-row:has(textarea:not(:placeholder-shown)){flex-wrap:wrap}.pilotage .composer-row textarea:not(:placeholder-shown){order:-1;flex:1 1 100%;width:100%}.pilotage .composer-row:has(textarea:not(:placeholder-shown))>.composer-send{margin-left:auto}}
 .pilotage .comms-day h3{font-size:18px;margin:18px 0 6px;color:var(--amber)}
 .pilotage .comms-row{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);padding:7px 0;max-width:100%}
 .pilotage .comms-time,.pilotage .comms-channel,.pilotage .comms-status,.pilotage .comms-pair{white-space:nowrap;font-size:12px}

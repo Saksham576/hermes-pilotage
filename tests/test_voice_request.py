@@ -119,3 +119,47 @@ const one=(n,p)=>{const a=all(n,p);assert(a.length);return a[0]};
 })().catch(e=>{console.error(e);process.exit(1)});
 """
     subprocess.run(['node', '-e', script, str(Path(__file__).resolve().parents[1] / 'desktop/plugin.js')], check=True)
+
+
+def test_composer_voice_ui():
+    script = r"""
+const fs=require('fs'), vm=require('vm'), assert=require('assert');
+const src=fs.readFileSync(process.argv[1],'utf8');
+const code=src.slice(src.indexOf('  function Composer('),src.indexOf('  function Row(')) + src.slice(src.indexOf('  function useVoice('),src.indexOf('  function Ask('));
+let slots=[], i=0, sent=[], resolveTranscription, rejectTranscription;
+const useState=init=>{const k=i++;if(!(k in slots)) slots[k]=typeof init==='function'?init():init;return [slots[k],v=>{slots[k]=v}];};
+const useRef=init=>{const k=i++;return slots[k]||(slots[k]={current:init});};
+const useDraft=()=>{const [v,set]=useState('');return [v,set,()=>set('')];};
+class Recorder { static isTypeSupported(t){return t.startsWith('audio/webm')} constructor(){this.mimeType='audio/webm';this.state='inactive'} start(){this.state='recording'} stop(){this.state='inactive';this.ondataavailable({data:new Blob(['audio'])});this.onstop()} }
+class Reader {readAsDataURL(){this.result='data:audio/webm;base64,YXVkaW8=';this.onload()}}
+const ctx={useState,useRef,useDraft,useEffect:()=>{},MediaRecorder:Recorder,FileReader:Reader,Blob,setInterval,clearInterval,keptImages:new Map(),config:{modules:{requests:false}},
+ navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}},
+ h:(type,props,...kids)=>({type,props:props||{},kids:kids.flat().filter(x=>x!=null&&x!==false)}),
+ t:k=>k,icon:k=>k,button:(label,fn,cls,disabled)=>({type:'button',props:{onClick:fn,disabled},kids:[label]}),
+ loadingBox:(label,cls,...kids)=>({type:'div',props:{className:cls},kids}),sk:()=>null,
+ API:'/',readError:e=>e.message,SDK:{fetchJSON:()=>new Promise((resolve,reject)=>{resolveTranscription=resolve;rejectTranscription=reject})}};
+vm.runInNewContext(code+'\nthis.Composer=Composer;',ctx);
+const render=()=>{i=0;return ctx.Composer({onSend:(...args)=>{sent.push(args)},busy:false})};
+const all=(n,p)=>!n||typeof n!=='object'?[]:[...(p(n)?[n]:[]),...(n.kids||[]).flatMap(x=>all(x,p))];
+const one=(n,p)=>{const a=all(n,p);assert(a.length,'missing element');return a[0]};
+const mic=t=>one(t,n=>n.props['aria-label']==='voiceRecord');
+const send=t=>one(t,n=>n.type==='button' && /composer-send/.test(n.props.className||''));
+const textarea=t=>one(t,n=>n.type==='textarea');
+const key=t=>textarea(t).props.onKeyDown({key:'Enter',ctrlKey:true,preventDefault(){}});
+(async()=>{
+ let tree=render();assert.equal(all(tree,n=>n.props['aria-label']==='voiceRecord').length,0);
+ ctx.config.modules.requests=true;tree=render();assert(mic(tree));
+ await mic(tree).props.onClick();tree=render();assert(send(tree).props.disabled);send(tree).props.onClick();assert.equal(sent.length,0);
+ one(tree,n=>n.kids[0]==='voiceCancel').props.onClick();tree=render();
+ const picked=[{name:'a.png',type:'image/png',data:'QQ==',preview:'data:'}];slots[1]=picked;slots[5].current=picked;
+ textarea(tree).props.onChange({target:{value:'Original',style:{},scrollHeight:20}});tree=render();
+ await mic(tree).props.onClick();tree=render();assert(send(tree).props.disabled);send(tree).props.onClick();key(tree);assert.equal(sent.length,0);
+ one(tree,n=>n.kids[0]==='voiceStop').props.onClick();tree=render();assert(send(tree).props.disabled);send(tree).props.onClick();key(tree);assert.equal(sent.length,0);
+ await Promise.resolve();resolveTranscription({text:'spoken'});await new Promise(r=>setImmediate(r));tree=render();
+ assert.equal(textarea(tree).props.value,'Original\nspoken');assert.equal(sent.length,0);assert(!send(tree).props.disabled);assert(one(tree,n=>n.props.className==='composer-thumb'));assert.equal(slots[1][0].data,'QQ==');
+ await mic(tree).props.onClick();tree=render();one(tree,n=>n.kids[0]==='voiceStop').props.onClick();await Promise.resolve();
+ rejectTranscription(new Error('transcription failed'));await new Promise(r=>setImmediate(r));tree=render();
+ assert.equal(textarea(tree).props.value,'Original\nspoken');assert.equal(one(tree,n=>n.props.className==='composer-error').kids[0],'transcription failed');assert.equal(sent.length,0);
+})().catch(e=>{console.error(e);process.exit(1)});
+"""
+    subprocess.run(['node', '-e', script, str(Path(__file__).resolve().parents[1] / 'desktop/plugin.js')], check=True)
