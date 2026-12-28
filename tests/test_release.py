@@ -706,8 +706,8 @@ def test_api_commit_links(api, monkeypatch):
 
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
-    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
-                    'pending': None, 'unpublished': [], 'unpublished_tickets': [], 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
+    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_sha': api.project.ref('refs/heads/main'), 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
+                    'pending': None, 'unpublished': [], 'unpublished_tickets': [], 'previous': None, 'history': [], 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
     pending = api.post('prepare')['pending']
     sha = api.project.commit(name='later')
@@ -770,6 +770,7 @@ def test_api_publish_once_then_back(api):
     view = wait_published(api)
     assert view['pending'] is None and api.project.runs.read_text() == 'x'
     assert (view['stable'], view['news'], view['published']['changelog']) == ('0.1.0', False, 'Edited')
+    assert view['history'] == [{'version': '0.1.0', 'sha': sha, 'changelog': 'Edited', 'at': view['history'][0]['at']}]
     api.post('prepare', status=409)
     (api.project.repo / 'VERSION').write_text('0.2.0')
     second = api.project.commit(name='second')

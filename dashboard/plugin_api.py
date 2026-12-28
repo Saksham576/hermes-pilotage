@@ -895,6 +895,7 @@ def release_view(slug, folder, deliverable=None):
     pending, history, last = state.get('pending'), state['history'], state.get('last') or {}
     view = {'stage': 'testers', 'language': notes_language(state), 'error': None, 'branch': None, 'main': None, 'stable': None, 'news': False, 'unpublished': [], 'pending': None,
             'previous': history[-2]['version'] if len(history) > 1 else None,
+            'history': [{k: item.get(k) for k in ('version', 'sha', 'changelog', 'at')} for item in history[-5:]],
             'published': {k: history[-1][k] for k in ('version', 'changelog', 'at')} if last.get('kind') == 'published' else None,
             'back': {'from': last['from'], 'to': last['to']} if last.get('kind') == 'back' else None}
     if pending:
@@ -917,7 +918,7 @@ def release_view(slug, folder, deliverable=None):
         base = pilotage_release.released(state, stable)
         view['unpublished'] = pilotage_release.unpublished(folder, stable, sha, deliverable)
         view['unpublished_tickets'] = pilotage_release.unpublished_tickets(folder, stable, sha, slug, deliverable)
-        view.update(branch=branch, main=pilotage_release.version_at(folder, sha, deliverable) or sha[:7], main_url=main_url, stable_url=stable_url,
+        view.update(branch=branch, main=pilotage_release.version_at(folder, sha, deliverable) or sha[:7], main_sha=sha, main_url=main_url, stable_url=stable_url,
                     news=not base or pilotage_release.tree(folder, sha) != pilotage_release.tree(folder, base))
         if stable or (history and stable == state.get('stable_commit')):
             view['stable'] = (history[-1]['version'] if history and stable == state.get('stable_commit')
