@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.74.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.75.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2902,6 +2902,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       metricsErrorLabel:'Pace figures error', indicatorErrorLabel:'Indicators error', metricsStale:'Last successful figures are shown and may be out of date.',
       replyHeld:'Sending your reply in {count} s', replyHeldSpoken:'Your reply leaves in a few seconds. You can cancel.', replySending:'Sending your reply…', replyFailed:'Reply not sent', replyKept:'Your text is kept.', openCard:'Open the card', undoAction:'Undo',
       relTag:'Version to publish', relTagHelp:'Commit subjects since stable; review and edit these notes before publishing.',
+      relTimeline:'Version history', relOlder:'Previous version', relNewer:'Next version', relNoHistory:'No earlier versions recorded.', relHistoryUnavailable:'Version history is unavailable.', relNoNotes:'No notes recorded for this version.', relVersionNotes:'Notes for {version}',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
       siteReady:'{name} {version} is ready to go online', sitePublish:'Put {version} online', sitePublished:'{version} is online', siteReceive:'Your visitors see this version.', siteReverted:'{version} is online again', sitePublishing:'Going online', siteFailed:'Going online failed', siteStill:'{current} is still online.', siteDrift:'{online} is online, while the published version is {current}.', siteUnknown:'The public address is not responding, or does not say which version it shows.', siteAgain:'Put {current} online again', siteReturning:'Going back to {version}', siteBackError:'Going back to {to} failed.', sitePublic:'Public site', sitePreview:'Preview', siteTries:'Try first, on the preview', relStep_deploy:'Site deployed', relStep_online:'Public address verified',
       relDeliverable:'Deliverable', relNotes:'Release notes', relNotesPending:'The waiting milestone is not rewritten: this applies to the next draft.',
@@ -2949,6 +2950,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       metricsErrorLabel:'Erreur des chiffres de rythme', indicatorErrorLabel:'Erreur des indicateurs', metricsStale:'Les derniers chiffres obtenus sont affichés et peuvent être périmés.',
       replyHeld:'Envoi de ta réponse dans {count} s', replyHeldSpoken:'Ta réponse part dans quelques secondes. Tu peux annuler.', replySending:'Envoi de ta réponse en cours…', replyFailed:'Réponse non envoyée', replyKept:'Ton texte est gardé.', openCard:'Ouvrir la carte', undoAction:'Annuler',
       relTag:'Version à publier', relTagHelp:'Titres des commits depuis stable : relis et adapte ces notes avant publication.',
+      relTimeline:'Historique des versions', relOlder:'Version précédente', relNewer:'Version suivante', relNoHistory:'Aucune version précédente enregistrée.', relHistoryUnavailable:'Historique des versions indisponible.', relNoNotes:'Aucune note enregistrée pour cette version.', relVersionNotes:'Notes de la version {version}',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
       siteReady:'{name} {version} est prêt à mettre en ligne', sitePublish:'Mettre la {version} en ligne', sitePublished:'La {version} est en ligne', siteReceive:'Tes visiteurs voient cette version.', siteReverted:'La {version} est de nouveau en ligne', sitePublishing:'Mise en ligne en cours', siteFailed:'La mise en ligne a échoué', siteStill:'La {current} est toujours en ligne.', siteDrift:'La {online} est en ligne, alors que la version publiée est la {current}.', siteUnknown:'L’adresse publique ne répond pas, ou ne dit pas quelle version elle montre.', siteAgain:'Remettre la {current} en ligne', siteReturning:'Retour à la {version} en cours', siteBackError:'Le retour à la {to} a échoué.', sitePublic:'Site public', sitePreview:'Aperçu', siteTries:'À essayer avant, sur l’aperçu', relStep_deploy:'Site mis en ligne', relStep_online:'Adresse publique vérifiée',
       relDeliverable:'Livrable', relNotes:'Notes de version', relNotesPending:'Le jalon en attente n’est pas réécrit : ce choix vaut pour la prochaine rédaction.',
@@ -2996,6 +2998,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       metricsErrorLabel:'Fehler der Tempo-Zahlen', indicatorErrorLabel:'Fehler der Indikatoren', metricsStale:'Es werden die letzten erfolgreichen Zahlen angezeigt; sie können veraltet sein.',
       replyHeld:'Antwort wird in {count} s gesendet', replyHeldSpoken:'Deine Antwort geht in wenigen Sekunden raus. Du kannst abbrechen.', replySending:'Antwort wird gesendet…', replyFailed:'Antwort nicht gesendet', replyKept:'Dein Text bleibt erhalten.', openCard:'Karte öffnen', undoAction:'Rückgängig',
       relTag:'Zu veröffentlichende Version', relTagHelp:'Commit-Titel seit stable: Prüfe und bearbeite diese Hinweise vor der Veröffentlichung.',
+      relTimeline:'Versionsverlauf', relOlder:'Vorherige Version', relNewer:'Nächste Version', relNoHistory:'Keine früheren Versionen aufgezeichnet.', relHistoryUnavailable:'Versionsverlauf nicht verfügbar.', relNoNotes:'Keine Hinweise für diese Version aufgezeichnet.', relVersionNotes:'Hinweise zu Version {version}',
       readTitle:'Konnte nicht gelesen werden', readRetry:'Erneut versuchen', goalReading:'Ziel wird gelesen…', goalReadFailed:'Das Ziel dieses Projekts konnte nicht gelesen werden.', networkReadFailed:'Konnte nicht gelesen werden. Prüfe die Verbindung.', metricsReadFailed:'Die Zahlen konnten nicht gelesen werden.', configReadFailed:'Die Einstellungen konnten nicht gelesen werden.', communicationsReadFailed:'Die Anzahl der Kommunikationen konnte nicht gelesen werden.',
       siteReady:'{name} {version} ist bereit für die Online-Stellung', sitePublish:'{version} online stellen', sitePublished:'{version} ist online', siteReceive:'Deine Besucher sehen diese Version.', siteReverted:'{version} ist wieder online', sitePublishing:'Wird online gestellt', siteFailed:'Online-Stellung fehlgeschlagen', siteStill:'{current} ist noch online.', siteDrift:'{online} ist online, während die veröffentlichte Version {current} ist.', siteUnknown:'Die öffentliche Adresse antwortet nicht oder sagt nicht, welche Version sie zeigt.', siteAgain:'{current} wieder online stellen', siteReturning:'Rückkehr zu {version} läuft', siteBackError:'Rückkehr zu {to} fehlgeschlagen.', sitePublic:'Öffentliche Website', sitePreview:'Vorschau', siteTries:'Erst auf der Vorschau ausprobieren', relStep_deploy:'Website bereitgestellt', relStep_online:'Öffentliche Adresse geprüft',
       relDeliverable:'Produkt', relNotes:'Versionshinweise', relNotesPending:'Der wartende Meilenstein wird nicht neu geschrieben: Diese Wahl gilt für den nächsten Entwurf.',
@@ -5293,7 +5296,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }, [url,deliverable]);
     const pending = view && view.pending, status = pending && pending.status, returning = view && view.returning, running = status === 'publishing' || !!returning;
     // The key carries the agent's text: a new draft replaces what was typed over the previous one.
-    const [selected,setSelected] = useState(null);
+    const [selected,setSelected] = useState(null), [historySelection,setHistorySelection] = useState(null);
     const target = status === 'ready' && (pending.targets || []).find(x => x.sha + ':' + x.version === selected);
     const initialLog = target ? target.changelog : pending?.changelog || '';
     const [log,setLog] = useDraft(pending ? 'release:' + slug + ':' + (deliverable != null ? deliverable + ':' : '') + pending.sha + ':' + (target ? target.version + ':' : '') + initialLog : null, initialLog);
@@ -5327,17 +5330,25 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const {back, published, previous, site, back_error} = view;
     const version = returning ? returning.version : target ? target.version : pending ? pending.version : '', steps = (returning || pending || {}).steps || [];
     const drift = site && site.drift && (site.online ? t('siteDrift',site) : t('siteUnknown'));
-    const filled = running ? steps.reduce((n, s) => n + (s.state === 'done' ? 1 : s.state === 'running' ? 0.5 : 0), 0) / (steps.length || 1)
-      : !pending && !view.news && view.stable === view.main ? 1 : 0;
+    const recorded = view.history || [];
+    const older = recorded.filter(item => !view.main_sha || item.sha !== view.main_sha).slice(-4);
+    const mainNotes = view.main_sha && [pending, ...(pending?.targets || [])].find(item => item && item.sha === view.main_sha);
+    const versions = [...older, {version:view.main, changelog:(mainNotes || [...recorded].reverse().find(item => view.main_sha && item.sha === view.main_sha))?.changelog}];
+    const found = older.findIndex(item => item.sha + ':' + item.version === historySelection);
+    const chosen = found < 0 ? versions.length - 1 : found;
+    const shown = versions[chosen];
     const head = (title, help, alert) => [h('h2',{key:'title'},text(title)), help && h('p',{key:'help',className:alert ? 'release-error' : 'release-soft',role:alert ? 'alert' : undefined},text(help))];
     const refValue = (value, url) => h('b',null,webUrl(url) ? h('a',{href:url,target:'_blank',rel:'noopener noreferrer'},value) : value);
     const track = h('div',{className:'release-track'},
       h('span',null,'stable',refValue(view.stable || t('relNone'),view.stable && view.stable_url)),
-      h('span',{className:'release-line','aria-hidden':true},h('i',{style:{width:filled * 100 + '%'}})),
       h('span',null,status === 'ready' && !asking && !returning && !view.error
         ? h(Fragment,null,h('span',{className:'release-track-label'},version === view.main ? view.branch : t('relTag')),h(Menu,{label:version,ariaLabel:t('relTag') + ': v' + version,disabled:busy},
           ...[{sha:pending.sha,version:pending.version},...(pending.targets || [])].map(item => h('button',{key:item.sha + ':' + item.version,type:'button',className:'btn',onClick:()=>setSelected(item.sha === pending.sha && item.version === pending.version ? null : item.sha + ':' + item.version)},'v' + item.version))))
         : h(Fragment,null,view.branch,refValue(view.main,view.main_url))));
+    const timeline = h('div',{className:'release-timeline','aria-label':t('relTimeline')},
+      h('button',{type:'button',className:'btn','aria-label':t('relOlder'),disabled:chosen === 0,onClick:() => setHistorySelection(versions[chosen-1].sha + ':' + versions[chosen-1].version)},'←'),
+      h('div',{className:'release-timeline-versions'},...versions.map((item,i) => h('button',{key:i,type:'button',className:'btn','aria-pressed':i === chosen,onClick:() => setHistorySelection(i === versions.length - 1 ? null : item.sha + ':' + item.version)},i === versions.length - 1 ? (view.branch || 'main') + ' · ' + (view.main || '—') : item.version))),
+      h('button',{type:'button',className:'btn','aria-label':t('relNewer'),disabled:chosen === versions.length-1,onClick:() => setHistorySelection(chosen + 1 === versions.length-1 ? null : versions[chosen+1].sha + ':' + versions[chosen+1].version)},'→'));
     const stepList = h('ol',{className:'release-steps'},...steps.map(s => h('li',{key:s.key,className:'is-' + s.state},
       h('i',{role:'img','aria-label':t('relState_' + s.state)},{done:'✓',running:'●',failed:'✕',waiting:'○'}[s.state]),
       h('span',null,text(t('relStep_' + s.key,{version}))))));
@@ -5375,8 +5386,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     } else {
       top = drift ? [] : back ? head(t(site ? 'siteReverted' : 'relReverted',{version:back.to}), (!site || back.from != null) && t('relRevertedHelp',{from:back.from,branch:view.branch}))
         : published ? head(t(site ? 'sitePublished' : 'relPublished',{version:published.version}), t(site ? 'siteReceive' : 'relReceive')) : [];
-      body = [!back && published && h('h3',{key:'h'},t('relLog')), !back && published && h('div',{key:'log',className:'release-published rich-body'},richBody(published.changelog)),
-        !back && !published && !view.news && view.stable != null && h('p',{key:'none',className:'release-soft'},text(t('relNothing')))];
+      body = !back && !published && !view.news && view.stable != null && h('p',{className:'release-soft'},text(t('relNothing')));
       if (view.news || view.stable == null) actions = [act(t('relPrepare'), () => post('prepare',{}), true)];
     }
     if (previous != null && !running && !view.error) actions.push(h('button',{key:'revert',type:'button',className:'btn release-revert',disabled:busy,onClick:() => post('back',{version:previous})},text(t('relRevert',{version:previous}))));
@@ -5385,6 +5395,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       back_error && !running && h('div',{role:'alert',className:'release-back-error'},h('p',{className:'release-error'},text(t('siteBackError',back_error) + ' ' + (back_error.error || ''))),back_error.detail && h('details',null,h('summary',null,t('relDetail')),h('pre',null,back_error.detail))),
       status === 'drafting' && !view.error && h('div',{className:'release-drafting-indicator','aria-hidden':true},h('i')),
       ...top, !view.error && track,
+      !view.error && timeline,
+      !view.error && h('div',{className:'release-history-notes','aria-live':'polite'},
+        !older.length && h('p',{className:'release-soft'},t(view.history ? 'relNoHistory' : 'relHistoryUnavailable')),
+        h('h3',null,t('relVersionNotes',{version:shown.version || view.branch || 'main'})),
+        shown.changelog ? h('div',{className:'release-history-log rich-body'},richBody(shown.changelog)) : h('p',{className:'release-soft'},t('relNoNotes'))),
       site && h('div',{className:'release-links'},...[['url','sitePublic'],['preview_url','sitePreview']].filter(([key]) => webUrl(site[key])).map(([key,label]) => h('a',{key,className:'btn',href:site[key],target:'_blank',rel:'noopener'},t(label)))),
       drift && !running && (status !== 'failed' || asking || view.error) && h('p',{role:'alert',className:'release-error'},text(drift)),
       body, failure && h('p',{role:'alert',className:'release-error'},text(failure)),
@@ -6023,7 +6038,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 @keyframes release-draft-move{from{transform:translateX(0)}to{transform:translateX(185%)}}
 @media(prefers-reduced-motion:reduce){.pilotage .release-drafting-indicator i{animation-duration:8s!important;animation-iteration-count:infinite!important}}
 .pilotage .release ul{list-style:disc;margin:0;padding-left:18px;overflow-wrap:anywhere}
-.pilotage .release-track{display:grid;grid-template-columns:minmax(0,auto) minmax(32px,1fr) minmax(0,auto);align-items:center;gap:12px;margin:14px 0;color:var(--muted);overflow-wrap:anywhere}
+.pilotage .release-track{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px;margin:14px 0;color:var(--muted);overflow-wrap:anywhere}
 .pilotage .release-track:first-child{margin-top:0}
 .pilotage .release-track b{display:block;color:var(--ink);font-size:16px}
 .pilotage .release-track>span:last-child{text-align:right}
@@ -6033,10 +6048,13 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .release-track:has(.menu) b{display:flex;align-items:center;min-height:44px}
 .pilotage .release-track .menu>button::after{content:'▾';margin-left:6px}
 .pilotage .release-track .menu-list button{display:flex;min-height:44px;text-align:left}
-.pilotage .release-line{height:2px;background:var(--line);position:relative}
-.pilotage .release-line i{position:absolute;inset:0 auto 0 0;background:var(--ok);transition:width 2.4s ease}
+.pilotage .release-timeline{display:flex;align-items:center;gap:4px;min-width:0}
+.pilotage .release-timeline>button{flex:none;min-width:44px;min-height:44px}
+.pilotage .release-timeline-versions{display:flex;flex:1;justify-content:center;flex-wrap:wrap;gap:4px;min-width:0}
+.pilotage .release-timeline-versions button{min-height:44px;overflow-wrap:anywhere}
+.pilotage .release-timeline-versions button[aria-pressed=true]{background:var(--panel);color:var(--ink);border-color:var(--ink)}
 .pilotage .section.release textarea{display:block;width:100%;box-sizing:border-box;field-sizing:content;min-height:124px !important;max-height:420px;border-radius:var(--r-control);line-height:1.6;resize:vertical}
-.pilotage .release-published{white-space:pre-wrap;line-height:1.6}
+.pilotage .release-history-log{white-space:pre-wrap;line-height:1.6}
 .pilotage .release-steps{list-style:none;margin:12px 0 0;padding:0}
 .pilotage .release-steps li{display:flex;gap:8px;padding:5px 0;color:var(--muted)}
 .pilotage .release-steps i{flex:none;width:16px;font-style:normal;text-align:center}
@@ -6044,7 +6062,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .release-steps .is-done i{color:var(--ok);font-weight:700}
 .pilotage .release-steps .is-running i{animation:line-pulse 3.2s ease-in-out infinite}
 .pilotage .release-steps .is-failed{color:var(--red-text)}
-@media(prefers-reduced-motion:reduce){.pilotage .release-steps .is-running i{animation-duration:5s!important;animation-iteration-count:infinite!important}.pilotage .release-line i{transition:width 2.4s ease!important}}
+@media(prefers-reduced-motion:reduce){.pilotage .release-steps .is-running i{animation-duration:5s!important;animation-iteration-count:infinite!important}}
 .pilotage .release .release-error{margin-top:12px;color:var(--red-text)}
 .pilotage .release details{margin-top:8px}
 .pilotage .release summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer}

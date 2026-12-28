@@ -93,6 +93,8 @@ A milestone is what you choose to hand to your testers: a version tag, a changel
 
 When `origin` is a public GitHub or GitLab remote, the displayed stable and main values link to their corresponding commits; other remotes stay as plain text. Published notes render the same basic rich text as card bodies, with safe HTTP(S) links.
 
+The milestone timeline starts on the default branch and offers up to four earlier recorded versions. Choose a version or use the arrows to read its recorded notes; missing history or notes are stated explicitly. This is a read-only selection: the draft version picker, publication and rollback remain separate.
+
 **Stages.** Every project starts in **Building**: nothing changes and no Git command runs. In **With testers**, the project page shows the version on `stable`, the one on the default branch and what you can do. Going back to Building closes the milestone in progress (undo brings it back); `stable`, tags and history stay as they are. The stage cannot change while a publication runs.
 
 **Release notes language.** Next to the stage, **Release notes: Français | English | Deutsch** sets the language of the changelog for that project, applied at once. Without a choice it is `language` from `pilotage.yaml`; the list of things to try always stays in that language. The next card, including the one filed by **Not yet**, asks for it; a milestone already waiting is not rewritten, and publishing never translates: the text you read is the text published.
