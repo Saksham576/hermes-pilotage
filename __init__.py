@@ -108,14 +108,14 @@ def release_preview(ctx, args):
 
 
 @plugin.cli_command('pilotage draft', arguments=(CliArgument('slug'), CliArgument('--changelog-file'),
-    CliArgument('--try', repeat=True), CliArgument('--commit'), CliArgument('--version')))
+    CliArgument('--try', repeat=True), CliArgument('--commit'), CliArgument('--release-version')))
 def release_draft(ctx, args):
     try:
         if not args.get('changelog_file'):
             raise ValueError('--changelog-file is required')
         changelog = Path(args['changelog_file']).read_text(encoding='utf-8')
         state = _release().draft(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'], changelog,
-                                 args.get('try') or (), args.get('commit'), args.get('version'))
+                                 args.get('try') or (), args.get('commit'), args.get('release_version'))
         return f"Draft ready: {state['pending']['version']}"
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return _refusal(exc)

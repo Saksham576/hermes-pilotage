@@ -98,7 +98,7 @@ A milestone is what you choose to hand to your testers: a version tag, a changel
 **Flow.**
 
 1. **Prepare a milestone** pins the head of the default branch and files a card for your agent.
-2. The agent submits a changelog and things to try with `hermes -p <profile> pilotage draft <project> --changelog-file <file> --try "…"`, adding `--commit <sha>` when the milestone moved to another commit and `--version <x.y.z>` when you want a number of your own.
+2. The agent submits a changelog and things to try with `hermes -p <profile> pilotage draft <project> --changelog-file <file> --try "…"`, adding `--commit <sha>` when the milestone moved to another commit and `--release-version <x.y.z>` when you want a number of your own.
 3. Choose the draft version or an eligible existing `v` tag from origin. For another tag, the editable notes switch to commit subjects since the released version (or all reachable subjects if none): review and rewrite them for testers. Only tags on the drafted commit's history, containing the released version and carrying a matching manifest version and test command, are offered. The agent's suggested things to try apply only to its draft. Read and edit the notes, then **Publish**, or answer **Not yet** with what is missing: a new card takes your remark.
 4. Publishing runs `release.test` on that exact commit, creates the tag `v<version>` (and the GitHub release when `origin` is on GitHub), then moves `stable`. A failed step leaves `stable` where it was, says which step failed and can be retried.
 

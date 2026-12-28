@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -303,6 +304,34 @@ def load_cli():
     return module
 
 
+def test_real_hermes_draft_release_version(tmp_path):
+    home = tmp_path / '.hermes'
+    shutil.copytree(ROOT, home / 'plugins' / 'pilotage',
+                    ignore=shutil.ignore_patterns('tests', '.git', '__pycache__', 'docs', '.pytest_cache', '.test-run*'))
+    (home / 'config.yaml').write_text('plugins:\n  enabled: [pilotage]\n')
+    project = Project(tmp_path)
+    sha = project.commit()
+    release.set_stage(home / 'plugin-data' / 'pilotage', 'example', 'testers', str(project.repo))
+    changelog = tmp_path / 'changelog'
+    changelog.write_text('Faster search', encoding='utf-8')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('HERMES_', 'PILOTAGE_'))}
+    env.update(HOME=str(tmp_path), HERMES_HOME=str(home))
+    agent = Path(__import__('hermes_cli').__file__).resolve().parent.parent
+    # Keep runtime installation out of the disposable CLI invocation.
+    code = ('import sys, types; sys.path.insert(0, sys.argv.pop(1)); '
+            'sys.modules["hermes_bootstrap"] = types.ModuleType("hermes_bootstrap"); '
+            'import hermes_cli.boot_bootstrap as boot; boot.maybe_run_boot_bootstrap = lambda *a: None; '
+            'from hermes_cli.main import main; main()')
+    result = subprocess.run([sys.executable, '-c', code, str(agent), 'pilotage', 'draft', 'example',
+                             '--changelog-file', str(changelog), '--try', 'Search', '--commit', sha,
+                             '--release-version', '2.3.4'], env=env, cwd=tmp_path,
+                            capture_output=True, text=True, timeout=120)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'Draft ready: 2.3.4' in result.stdout
+    pending = release.read(home / 'plugin-data' / 'pilotage', 'example')['pending']
+    assert (pending['version'], pending['sha'], pending['tries']) == ('2.3.4', sha, ['Search'])
+
+
 def test_cli_stage_and_draft(tmp_path, monkeypatch):
     home = tmp_path / 'root' / 'profiles' / 'alex'
     state = tmp_path / 'root' / 'plugin-data' / 'pilotage'
@@ -315,7 +344,7 @@ def test_cli_stage_and_draft(tmp_path, monkeypatch):
     sha = project.commit('0.1.0')
     changelog = tmp_path / 'changelog'
     changelog.write_text('Faster search', encoding='utf-8')
-    args = {'slug': 'example', 'changelog_file': str(changelog), 'try': ('Search',), 'commit': None, 'version': None}
+    args = {'slug': 'example', 'changelog_file': str(changelog), 'try': ('Search',), 'commit': None, 'release_version': None}
     assert cli.release_draft(ctx, args).status == 1  # nothing waits and no commit was proposed
     assert cli.release_draft(ctx, dict(args, commit=sha)) == 'Draft ready: 0.1.0'
     pending = release.read(state, 'example')['pending']
