@@ -184,7 +184,16 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
 
     await page.evaluate(() => Object.assign(views.atlas, {pending: null, news: false, stable: '3.60', previous: '3.55', published: {version: '3.60', changelog: '- Ma version\n- du changelog', at: 0}}));
     await say('La 3.60 est la version stable'); await say('Ceux qui ont choisi');
-    assert.equal(await block.locator('.release-published').innerText(), '- Ma version\n- du changelog');
+    assert.deepEqual(await block.locator('.release-published li').allTextContents(), ['Ma version', 'du changelog']);
+    await set('atlas', {pending:null, news:false, stable:'3.60', main:'abc1234', stable_url:'https://github.com/Example/drive/commit/' + 'a'.repeat(40), main_url:'https://github.com/Example/drive/commit/' + 'b'.repeat(40), published:{version:'3.60',changelog:'**New**\n\n- First\n- Second https://example.com\n\n<script>alert(1)</script> javascript:alert(1)'}});
+    assert.equal(await block.locator('.release-track a').count(), 2);
+    assert.equal(await block.locator('.release-published strong').innerText(), 'New');
+    assert.equal(await block.locator('.release-published li').count(), 2);
+    assert.equal(await block.locator('.release-published a').getAttribute('href'), 'https://example.com');
+    assert.equal(await block.locator('.release-published script').count(), 0);
+    await set('atlas', {main_url:'javascript:alert(1)', stable_url:null});
+    assert.equal(await block.locator('.release-track a').count(), 0);
+    await set('atlas', {main:'3.60',main_url:null,published:{version:'3.60',changelog:'- Ma version\n- du changelog',at:0}});
     await shot('published');
     assert(!await building.isDisabled());
     await click('Revenir à la 3.55'); await say('La 3.55 est de nouveau la version stable'); await say('La 3.60 reste dans main.');

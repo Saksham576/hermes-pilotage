@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.73.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.74.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -5330,13 +5330,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const filled = running ? steps.reduce((n, s) => n + (s.state === 'done' ? 1 : s.state === 'running' ? 0.5 : 0), 0) / (steps.length || 1)
       : !pending && !view.news && view.stable === view.main ? 1 : 0;
     const head = (title, help, alert) => [h('h2',{key:'title'},text(title)), help && h('p',{key:'help',className:alert ? 'release-error' : 'release-soft',role:alert ? 'alert' : undefined},text(help))];
+    const refValue = (value, url) => h('b',null,webUrl(url) ? h('a',{href:url,target:'_blank',rel:'noopener noreferrer'},value) : value);
     const track = h('div',{className:'release-track'},
-      h('span',null,'stable',h('b',null,view.stable || t('relNone'))),
+      h('span',null,'stable',refValue(view.stable || t('relNone'),view.stable && view.stable_url)),
       h('span',{className:'release-line','aria-hidden':true},h('i',{style:{width:filled * 100 + '%'}})),
       h('span',null,status === 'ready' && !asking && !returning && !view.error
         ? h(Fragment,null,h('span',{className:'release-track-label'},version === view.main ? view.branch : t('relTag')),h(Menu,{label:version,ariaLabel:t('relTag') + ': v' + version,disabled:busy},
           ...[{sha:pending.sha,version:pending.version},...(pending.targets || [])].map(item => h('button',{key:item.sha + ':' + item.version,type:'button',className:'btn',onClick:()=>setSelected(item.sha === pending.sha && item.version === pending.version ? null : item.sha + ':' + item.version)},'v' + item.version))))
-        : h(Fragment,null,view.branch,h('b',null,view.main))));
+        : h(Fragment,null,view.branch,refValue(view.main,view.main_url))));
     const stepList = h('ol',{className:'release-steps'},...steps.map(s => h('li',{key:s.key,className:'is-' + s.state},
       h('i',{role:'img','aria-label':t('relState_' + s.state)},{done:'✓',running:'●',failed:'✕',waiting:'○'}[s.state]),
       h('span',null,text(t('relStep_' + s.key,{version}))))));
@@ -5374,7 +5375,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     } else {
       top = drift ? [] : back ? head(t(site ? 'siteReverted' : 'relReverted',{version:back.to}), (!site || back.from != null) && t('relRevertedHelp',{from:back.from,branch:view.branch}))
         : published ? head(t(site ? 'sitePublished' : 'relPublished',{version:published.version}), t(site ? 'siteReceive' : 'relReceive')) : [];
-      body = [!back && published && h('h3',{key:'h'},t('relLog')), !back && published && h('p',{key:'log',className:'release-published'},published.changelog),
+      body = [!back && published && h('h3',{key:'h'},t('relLog')), !back && published && h('div',{key:'log',className:'release-published rich-body'},richBody(published.changelog)),
         !back && !published && !view.news && view.stable != null && h('p',{key:'none',className:'release-soft'},text(t('relNothing')))];
       if (view.news || view.stable == null) actions = [act(t('relPrepare'), () => post('prepare',{}), true)];
     }

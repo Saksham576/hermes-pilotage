@@ -913,8 +913,9 @@ def release_view(slug, folder, deliverable=None):
     view['site'] = {**site, 'current': history[-1]['version'] if history else None, 'online': None, 'drift': False} if site is not None else None
     try:
         branch, sha, stable = pilotage_release.fetch(folder, online=not busy, deliverable=deliverable)
+        main_url, stable_url = pilotage_release.commit_links(folder, sha, stable)
         base = pilotage_release.released(state, stable)
-        view.update(branch=branch, main=pilotage_release.version_at(folder, sha, deliverable) or sha[:7],
+        view.update(branch=branch, main=pilotage_release.version_at(folder, sha, deliverable) or sha[:7], main_url=main_url, stable_url=stable_url,
                     news=not base or pilotage_release.tree(folder, sha) != pilotage_release.tree(folder, base))
         if stable or (history and stable == state.get('stable_commit')):
             view['stable'] = (history[-1]['version'] if history and stable == state.get('stable_commit')
