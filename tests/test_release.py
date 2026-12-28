@@ -375,7 +375,7 @@ def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
 
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
-    assert view == {'stage': 'testers', 'error': None, 'branch': 'main', 'main': '0.1.0', 'stable': None, 'news': True,
+    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'stable': None, 'news': True,
                     'pending': None, 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
     pending = api.post('prepare')['pending']
@@ -384,6 +384,9 @@ def test_api_prepare_draft_revise_cancel(api):
     card, = cards()
     assert (card.assignee, card.status, card.workspace_kind, card.title) == ('builder', 'ready', 'worktree', 'Rédiger le jalon de Example')
     assert card.project_id and len(card.body.split()) < 220
+    assert pending['language'] == 'fr' and 'changelog écrit en français pour les testeurs' in card.body
+    assert api.post('language', {'language': 'en'})['pending']['language'] == 'fr'
+    api.post('language', {'language': 'de'}, status=422)
     assert 'hermes -p default pilotage draft example --changelog-file' in card.body
     assert pending['status'] == 'drafting' and pending['version'] == '0.1.0'
     assert [s['state'] for s in pending['steps']] == ['waiting'] * 3 and [s['key'] for s in pending['steps']] == list(release.STEPS)
@@ -395,10 +398,22 @@ def test_api_prepare_draft_revise_cancel(api):
     assert (revised['status'], revised['remark']) == ('drafting', 'Say it simply')
     second = next(c for c in cards() if c.id == revised['card']['task_id'])
     assert second.id != card.id and 'Say it simply' in second.body and 'Faster search' in second.body
+    assert revised['language'] == 'en' and 'changelog écrit en anglais pour les testeurs' in second.body
+    assert 'liste de choses à essayer en français' in second.body
     assert api.post('cancel')['pending'] is None
     assert next(c for c in cards() if c.id == second.id).status == 'archived'
     again = api.post('prepare')['pending']
     assert again['card']['task_id'] not in (card.id, second.id)
+
+
+def test_api_language_survives_stage_changes(api):
+    api.post('language', {'language': 'en'})
+    assert api.post('stage', {'stage': 'testers'})['language'] == 'en'
+    api.post('stage', {'stage': 'building'})
+    assert api.post('stage', {'stage': 'testers'})['language'] == 'en'
+    pending = api.post('prepare')['pending']
+    assert pending['language'] == 'en'
+    assert 'changelog écrit en anglais pour les testeurs' in cards()[0].body
 
 
 def test_api_publish_once_then_back(api):
