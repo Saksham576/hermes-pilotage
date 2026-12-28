@@ -13,9 +13,10 @@ const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin, {Body} from './plugin.js';
 const log = '- Dicte ta demande à la voix, relis le texte, puis envoie-la.\\n- Ce qui t’attend passe en premier.\\n- Les blocs de code se copient dans les fiches.';
 const ready = {language:'fr',status:'ready',sha:'abc123',version:'3.60',changelog:log,targets:[{sha:'old123',version:'3.59',changelog:'- Ancien changement'}],tries:['Dicter une demande et corriger le texte','Ouvrir la vue d’ensemble sur ton téléphone'],card:{board:'default',task_id:'t_rel'},steps:[],error:null,detail:null,remark:null};
-const base = {language:'fr',stage:'testers',error:null,branch:'main',main:'3.60',main_sha:'abc123',stable:'3.55',news:true,pending:ready,previous:null,published:null,back:null,history:[{sha:'51',version:'3.51',changelog:'trop ancien'},{sha:'52',version:'3.52',changelog:''},{sha:'53',version:'3.53',changelog:'Notes 53'},{sha:'54',version:'3.54',changelog:'Notes 54'},{sha:'55',version:'3.55',changelog:'Notes 55'}]};
+const base = {language:'fr',stage:'testers',error:null,branch:'main',main:'3.60',main_sha:'abc123',stable:'3.55',news:true,unpublished:['New change'],pending:ready,previous:null,published:null,back:null,history:[{sha:'51',version:'3.51',changelog:'trop ancien'},{sha:'52',version:'3.52',changelog:''},{sha:'53',version:'3.53',changelog:'Notes 53'},{sha:'54',version:'3.54',changelog:'Notes 54'},{sha:'55',version:'3.55',changelog:'Notes 55'}]};
 window.states = (tests,release,stable) => [{key:'tests',state:tests},{key:'release',state:release},{key:'stable',state:stable}];
 window.views = {atlas:structuredClone(base), borealis:{...structuredClone(base),pending:null,news:false,main:'1.0',stable:'1.0'}};
+if (location.search) Object.assign(window.views.atlas,{pending:null,news:true,unpublished:['Add search','Fix display'],history:[{sha:'55',version:'3.55',changelog:'- Published note'}],published:{version:'3.55',changelog:'- Published note',at:0}});
 window.testers = new Set(['atlas','borealis']); window.shut = {}; window.calls = []; window.posts = []; window.fail = false;
 const project = slug => ({slug,name:slug[0].toUpperCase()+slug.slice(1),status:'avance',frise:[],en_cours:[],attend:slug==='atlas'?[{me:true,task_id:'t_ask',board:'default'}]:[],changes:{total:0}});
 const names = ['atlas','borealis','cedar'];
@@ -24,7 +25,7 @@ const after = {language:(v,b)=>({...v,language:b.language}),prepare:v=>({...v,pe
   revise:(v,b)=>({...v,pending:{...v.pending,status:'drafting',remark:b.remark}}),back:(v,b)=>({...v,pending:null,published:null,previous:null,stable:b.version,back:{from:v.stable,to:b.version}})};
 const rest = async (url, opts={}) => {
   const [route] = url.split('?'); calls.push(url);
-  if (route === '/config') return {language:'fr',timezone:'UTC',modules:{}};
+  if (route === '/config') return {language:new URLSearchParams(location.search).get('lang') || 'fr',timezone:'UTC',modules:{}};
   if (route === '/overview') return overview();
   const match = route.match(/^\\/projects\\/(\\w+)(?:\\/release(?:\\/(\\w+))?)?$/);
   if (!match) return new Promise(()=>{});
@@ -83,6 +84,25 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     };
     const shot = async name => { await fits(); if (!shots) return; fs.mkdirSync(shots, {recursive: true}); await page.clock.runFor(2500); await page.waitForTimeout(2500); await block.scrollIntoViewIfNeeded(); await page.screenshot({path: path.join(shots, `${name}-${width}.png`)}); };
 
+    for (const [lang,label] of [['fr','Pas encore publié'],['en','Not yet published'],['de','Noch nicht veröffentlicht']]) {
+      await page.goto('http://pilotage.test/?lang=' + lang + '#/pilotage?project=atlas');
+      await block.getByText(label, {exact:false}).waitFor();
+      assert.deepEqual(await block.locator('.release-unpublished li').allTextContents(), ['Add search','Fix display']);
+      assert((await block.locator('.release-unpublished').innerText()).includes('2'));
+      await fits();
+      assert.equal(await block.getByText('Published note').count(), 0);
+      await block.locator('.release-timeline').getByRole('button', {name:'3.55', exact:true}).click();
+      assert(await block.getByText('Published note').isVisible());
+      assert.equal(await block.locator('.release-unpublished').count(),0);
+      await block.locator('.release-timeline').getByRole('button', {name:'main · 3.60', exact:true}).click();
+      assert.equal(await block.getByText('Published note').count(), 0);
+      await page.evaluate(() => Object.assign(views.atlas,{unpublished:[],news:false,main:'3.55',main_sha:'55'}));
+      await page.evaluate(() => { location.hash = '#/pilotage?project=cedar'; });
+      await show('atlas');
+      await block.getByText('Published note').waitFor();
+      assert.equal(await block.locator('.release-unpublished').count(),0);
+      assert.equal(await block.locator('.release-history-log').count(),1);
+    }
     await page.goto('http://pilotage.test/#/pilotage?project=cedar');
     await page.locator('.release-stage').waitFor();
     assert.equal(await block.count(), 0); assert.equal(await count('/projects/cedar/release'), 0);
@@ -112,14 +132,17 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await say('Atlas 3.60 est prêt à publier'); await say('Rien ne sort tant que tu n’as pas validé.');
     const timeline = block.locator('.release-timeline');
     assert.equal(await timeline.getByRole('button', {pressed:true}).innerText(), 'main · 3.60');
-    assert((await block.locator('.release-history-log').innerText()).includes('Dicte ta demande'));
+    assert.deepEqual(await block.locator('.release-unpublished li').allTextContents(), ['New change']);
     assert.equal(await timeline.getByText('3.51').count(), 0);
     await timeline.getByRole('button', {name:'Version précédente'}).click();
     await block.getByText('Notes 55', {exact:true}).waitFor();
+    assert.equal(await block.locator('.release-unpublished').count(), 0);
+    assert((await block.getByRole('textbox', {name:'Changelog, modifiable'}).inputValue()).includes('Dicte ta demande'));
     await timeline.getByRole('button', {name:'3.52', exact:true}).click();
     await block.getByText('Aucune note enregistrée pour cette version.', {exact:true}).waitFor();
     await timeline.getByRole('button', {name:'main · 3.60', exact:true}).click();
     assert.equal(await block.getByText('Notes 55', {exact:true}).count(), 0);
+    await set('atlas', {unpublished:[]});
     await say('Relis les notes, puis publie ou envoie une remarque à l’agent.');
     await notes.waitFor(); const french = notes.getByRole('radio',{name:'Français'}), english = notes.getByRole('radio',{name:'English'});
     assert(await french.isChecked()); assert((await english.boundingBox()).height >= 44);
