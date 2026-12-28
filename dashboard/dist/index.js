@@ -78,7 +78,7 @@
       "todo": "To do",
       "triage": "To sort",
       "undated": "No date",
-      "usageSource": "Source: {source}",
+      "usageSource": "Source: {source}", "before": " before", "usageNone": "No usage in the last 14 days.",
       "visits": "Visits",
       "waitingOnYou": "Waiting on you ",
       "webAdmin": "Admin",
@@ -191,7 +191,7 @@
       "todo": "À faire",
       "triage": "À trier",
       "undated": "Sans date",
-      "usageSource": "Source : {source}",
+      "usageSource": "Source : {source}", "before": " avant", "usageNone": "Aucun usage sur les 14 derniers jours.",
       "visits": "Visites",
       "waitingOnYou": "À toi ",
       "webAdmin": "Admin",
@@ -352,9 +352,21 @@
           button(pending ? t('sending') : t('send'),send,'btn primary',pending || !value.trim()))),
       h('button',{type:'button',className:'ask-open','aria-expanded':open,onClick:()=>open ? close() : setOpen(true)},open ? t('close') : text(t('requestOpen'))));
   }
+  const usageWords = {
+    fr:{launch:['lancement','lancements'],daily:['jour d’utilisation','jours d’utilisation'],analysis:['analyse','analyses'],visit:['visite','visites'],view:['contenu ouvert','contenus ouverts'],click:['clic','clics'],upload:['fichier envoyé','fichiers envoyés'],feedback:['retour envoyé','retours envoyés'],signup:['inscription','inscriptions'],download:['téléchargement','téléchargements'],start:['partie lancée','parties lancées'],success:['partie réussie','parties réussies'],fail:['partie ratée','parties ratées'],quit:['abandon','abandons'],chapter:['chapitre terminé','chapitres terminés'],session_end:['session terminée','sessions terminées'],crash:['plantage','plantages']},
+    en:{launch:['launch','launches'],daily:['day of use','days of use'],analysis:['analysis','analyses'],visit:['visit','visits'],view:['content opened','content opened'],click:['click','clicks'],upload:['file uploaded','files uploaded'],feedback:['feedback sent','feedback sent'],signup:['sign-up','sign-ups'],download:['download','downloads'],start:['game started','games started'],success:['game won','games won'],fail:['game lost','games lost'],quit:['game abandoned','games abandoned'],chapter:['chapter completed','chapters completed'],session_end:['session ended','sessions ended'],crash:['crash','crashes']}
+  };
+  function usageDetail(figure) {
+    if (Array.isArray(figure.events)) return figure.events.length ? figure.events.map(e => {
+      const words = usageWords[config.language === 'fr' ? 'fr' : 'en'];
+      return h('span',{className:'usage-item',key:e.event},h('b',null,e.week),' ',text(Object.hasOwn(words,e.event) ? words[e.event][plural(e.week) === 'One' ? 0 : 1] : e.event),h('small',null,t('before'),' ',e.before));
+    }) : t('usageNone');
+    const about = figure.about || {};
+    return [text(about.counts || t('definitionMissing')), ' · ', text(t('usageSource',{source:about.source || '—'}))];
+  }
   function Kpis({values}) {
     const metrics = [['visites',t('visits')],['actions',t('actions')],['inscrits',t('signups')],['prospects',t('prospects')],['retours',t('feedback')]];
-    return h('div',{className:'pp-kpis'},...metrics.map(([key,label])=>{const k=values[key] || {}; return h('div',{className:'pp-kpi',key,title:k.missing || k.source || ''},h('span',null,text(k.label || label)),h('strong',null,k.missing ? '—' : k.week),!k.missing && h('small',null,t('previousWeek',{value:k.before})),key === 'actions' && h('small',{className:'usage-definition'},text((k.about && k.about.counts) || t('definitionMissing')), ' · ', text(t('usageSource',{source:(k.about && k.about.source) || '—'}))));}));
+    return h('div',{className:'pp-kpis'},...metrics.map(([key,label])=>{const k=values[key] || {}, figure=h('strong',null,k.missing ? '—' : k.week); return h('div',{className:'pp-kpi',key,title:k.missing || k.source || ''},h('span',null,text(k.label || label)),key === 'actions' && !k.missing && k.week != null ? h('details',{name:'pp-usage'},h('summary',null,figure),h('div',{className:'usage-detail'},usageDetail(k))) : figure,!k.missing && h('small',null,t('previousWeek',{value:k.before})));}));
   }
   function Products() {
     const [data,setData]=useState(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
@@ -373,7 +385,7 @@
     const states={ok:t('aspectDone'),encours:t('running'),manque:t('missing'),na:t('notApplicable')};
     const status={running:t('running'),ready:t('ready'),todo:t('todo'),review:t('review'),blocked:t('blocked'),triage:t('triage'),scheduled:t('scheduled'),done:t('done')};
     return h('article',{className:'op-aspect'},h('div',{className:'op-aspect-head'},h('h3',null,text(item.label)),h('span',{className:'op-state op-'+item.state},states[item.state])),h('p',null,text(item.summary)),
-      item.key === 'usage' && h('p',{className:'usage-definition'},text((item.about && item.about.counts) || t('definitionMissing')), ' · ', text(t('usageSource',{source:(item.about && item.about.source) || '—'}))),
+      item.key === 'usage' && h('p',{className:'usage-definition'},usageDetail({events:item.events,about:item.about})),
       item.numbers.length>0 && h('div',{className:'op-numbers'},...item.numbers.map((n,i)=>h('div',{key:i,className:'op-number'},h('span',null,text(n.label)),h('strong',null,text(n.value)),n.before != null && h('small',null,text(t('previousWeek',{value:n.before})))))),
       item.checks.length>0 && h('ul',{className:'op-checks'},...item.checks.map((c,i)=>h('li',{key:i},h('span',{'aria-label':c.ok === null ? t('check') : c.ok ? t('yes') : t('no')},c.ok === null ? '…' : c.ok ? '✓' : '✗'),' ',text(c.label),c.detail && h('small',null,' — ',text(c.detail))))),
       item.cards.length>0 && h('div',{className:'op-next'},h('strong',null,t('next')),h('ul',null,...item.cards.map(c=>h('li',{key:c.board+c.task_id},link(c.board,c.task_id,text(c.title)),' ',h('small',null,text(status[c.status] || c.status)))))),

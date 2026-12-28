@@ -1739,7 +1739,7 @@ def _products_data():
     with ThreadPoolExecutor(max_workers=32) as pool:
         manifests_f = {p.slug:pool.submit(read_manifest, p) for p in native}
         rows_f = pool.submit(safely, lambda:product_rows(token))
-        usage_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project', (start,start-WEEK,now-30*86400,now)))
+        usage_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, event, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project, event', (start,start-WEEK,now-30*86400,now)))
         fb_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], "SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 THEN 1 ELSE 0 END) AS before FROM feedback WHERE status != 'spam' AND created_at > ?2 AND created_at <= ?3 GROUP BY project", (start,start-WEEK,now)))
         interest_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, SUM(CASE WHEN confirmed_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN confirmed_at <= ?1 AND confirmed_at > ?2 THEN 1 ELSE 0 END) AS before, COUNT(*) AS total FROM interest WHERE confirmed_at IS NOT NULL GROUP BY project', (start,start-WEEK)))
         names_f = pool.submit(safely, lambda:database_names(token), {})
@@ -1756,7 +1756,14 @@ def _products_data():
             p = by_native.get(row.get('hermes_project'))
             key = p.slug if p else row['slug']
             entries.setdefault(key, {'native':p, 'manifest':manifests.get(key), 'row':None})['row'] = row
-        usages = {r['project']:r for r in usage or []}; fbs = {r['project']:r for r in feedback or []}
+        usages = {}
+        for r in usage or []:
+            u = usages.setdefault(r['project'], {'week':0, 'before':0, 'recent':0, 'events':[]})
+            week, before = r.get('week') or 0, r.get('before') or 0
+            u['week'] += week; u['before'] += before; u['recent'] += r.get('recent') or 0
+            if week or before: u['events'].append(dict(event=r['event'], week=week, before=before))
+        for u in usages.values(): u['events'].sort(key=lambda e:(-e['week'], -e['before']))
+        fbs = {r['project']:r for r in feedback or []}
         jobs = {}; labels = {}
         for key, entry in entries.items():
             p, m, row = entry['native'], entry['manifest'] or {}, entry['row'] or {}
@@ -1794,6 +1801,8 @@ def _products_data():
                     'actions':batch(usage,usages,config()['products']['feedback']['name']),
                     'inscrits':dict(week=interests[feedback_slug]['week'] or 0, before=interests[feedback_slug]['before'] or 0, total=interests[feedback_slug]['total'], source=_tr('aspect_text_65') + config()['products']['feedback']['name']) if feedback_slug in interests else missing(_tr('aspect_text_63')),
                     'prospects':missing(_tr('aspect_text_64')), 'retours':batch(feedback,fbs,config()['products']['feedback']['name'])}
+            if 'missing' not in kpis['actions']:
+                kpis['actions']['events'] = usages.get(feedback_slug, {}).get('events', [])
             for k in ('actions','inscrits','prospects','retours'):
                 if (key,k) in jobs:
                     custom = jobs[(key,k)].result()
@@ -2139,7 +2148,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
             visits=k['visites'].get('week',0) or 0; state='ok' if any(t.status == 'done' for _,t in campaign) and visits else 'encours' if any(t.status in OPEN | {'scheduled'} for _,t in campaign) or visits else 'manque'; last=next((t for _,t in sorted(campaign,key=lambda x:(x[1].status != 'done',activity(x[1])),reverse=True)),None); summary=plural(visits,_tr('aspect_text_10'))+_tr('aspect_text_11')+(_tr('campaign_summary', status=status_label(last.status), title=readable(last.title)) if last else _tr('aspect_text_12'))
             addlink('Analytics',urls.get('analytics')); addlink('Site',p['site'])
         elif key == 'usage':
-            metric(_tr('aspect_text_13'),k['actions']); numbers.extend(extra.get('events') or []); check(_tr('aspect_text_14'),beacon); check(_tr('aspect_text_15'),entry['usage_recent']); state='ok' if entry['usage_recent'] else 'manque'; summary=plural(k['actions'].get('week',0),_tr('aspect_text_16'))+_tr('aspect_text_17') if entry['usage_recent'] else _tr('aspect_text_18') if entry['usage_recent'] is False else _tr('aspect_text_19'); addlink(_tr('aspect_text_20'),config()['products']['feedback']['admin_url']); addlink('Analytics',urls.get('analytics'))
+            metric(_tr('aspect_text_13'),k['actions']); check(_tr('aspect_text_14'),beacon); check(_tr('aspect_text_15'),entry['usage_recent']); state='ok' if entry['usage_recent'] else 'manque'; summary=plural(k['actions'].get('week',0),_tr('aspect_text_16'))+_tr('aspect_text_17') if entry['usage_recent'] else _tr('aspect_text_18') if entry['usage_recent'] is False else _tr('aspect_text_19'); addlink(_tr('aspect_text_20'),config()['products']['feedback']['admin_url']); addlink('Analytics',urls.get('analytics'))
         elif key == 'retours':
             metric(_tr('aspect_text_20'),k['retours']); numbers.append(dict(label=_tr('aspect_text_21'),value=extra.get('feedback','—'))); check(_tr('aspect_text_22'),widget); check(_tr('aspect_text_23') + config()['products']['feedback']['name'],bool(row)); check(_tr('aspect_text_24'),bool(row)); state='ok' if widget and row else 'encours' if widget or row else 'manque'; summary=plural(k['retours'].get('week',0),_tr('aspect_text_25'))+_tr('feedback_summary_tail', count=extra.get('feedback','—'))+('' if widget else _tr('aspect_text_28')); addlink(_tr('aspect_text_20'),config()['products']['feedback']['admin_url'])
         elif key == 'prospects':
@@ -2159,6 +2168,7 @@ def aspects(entry, cards, endpoints, home, paths, extra, urls, crm):
         item = dict(key=key,label=label,state=state,summary=summary,numbers=numbers,checks=checks,cards=[aspect_card(b,t) for b,t in display],links=links,create={'title':title,'assignee':assignee} if not opened and state != 'ok' and entry['native'] else None)
         if key == 'usage':
             item['about'] = k['actions'].get('about', {})
+            if 'events' in k['actions']: item['events'] = k['actions']['events']
         out.append(item)
     return out
 
@@ -2217,7 +2227,6 @@ def product(slug: str):
         jobs={}
         if fs:
             jobs['sources']=pool.submit(safely,lambda:rows("SELECT substr(j.value,5) AS name, count(*) AS n FROM usage_events, json_each(usage_events.features) AS j WHERE project=?1 AND created_at>?2 AND created_at<=?3 AND j.value LIKE 'src-%' AND j.value != 'src-test' GROUP BY j.value ORDER BY n DESC LIMIT 3",(fs,now-WEEK,now),_tr('aspect_text_67')),[])
-            jobs['events']=pool.submit(safely,lambda:rows('SELECT event AS name, count(*) AS n FROM usage_events WHERE project=?1 AND created_at>?2 AND created_at<=?3 GROUP BY event ORDER BY n DESC LIMIT 4',(fs,now-WEEK,now),_tr('aspect_text_68')),[])
             jobs['feedback']=pool.submit(safely,lambda:query("SELECT count(*) AS n FROM feedback WHERE project=?1 AND status IN ('new','validated')",(fs,))[0]['n'])
             jobs['interest']=pool.submit(safely,lambda:query('SELECT count(*) AS any, count(confirmed_at) AS total, sum(CASE WHEN confirmed_at>?2 AND confirmed_at<=?3 THEN 1 ELSE 0 END) AS week FROM interest WHERE project=?1',(fs,now-WEEK,now))[0])
             jobs['utm']=pool.submit(safely,lambda:rows("SELECT utm_source AS name, count(*) AS n FROM interest WHERE project=?1 AND confirmed_at IS NOT NULL AND utm_source IS NOT NULL AND utm_source!='' GROUP BY utm_source ORDER BY n DESC LIMIT 3",(fs,),_tr('aspect_text_69')),[])
