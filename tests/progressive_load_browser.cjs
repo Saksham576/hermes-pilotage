@@ -26,9 +26,10 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
 
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROMIUM || '/usr/bin/chromium', args: ['--no-sandbox']});
-  const open = async (stored, address = '#/pilotage') => {
+  const open = async (stored, address = '#/pilotage', clock = false) => {
     const context = await browser.newContext({viewport: {width: 1280, height: 900}, reducedMotion:'reduce'}), page = await context.newPage(), errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    if (clock) await page.clock.install();
+    page.on('pageerror', e => { errors.push(e.message); console.error('pageerror:',e.message); }); page.on('console', m => { if (m.type()==='error') console.error('console:',m.text()); });
     await page.addInitScript(items => Object.entries(items).forEach(([k, v]) => localStorage.setItem(k, v)), stored);
     await page.route('http://pilotage.test/**', route => {
       const name = new URL(route.request().url()).pathname.slice(1);
@@ -43,6 +44,75 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
       done: async () => { assert.deepEqual(errors, []); await context.close(); }};
   };
   const cases = {
+    'initial stale overview reconciles once after initialization': async () => {
+      const stale = {...overview(['Atlas']),counts:{running:9,review:0}};
+      const stored = {...snapshots(['Atlas']), 'pilotage:snapshot:overview':saved(stale)};
+      const p = await open(stored, '#/pilotage', true);
+      await p.reply('/queue',queue);
+      assert.equal(await p.asked('/overview'),1,'queue must not race the initial overview');
+      await p.reply('/overview',stale);
+      await p.page.waitForFunction(() => calls.filter(c => c.startsWith('/overview')).length === 2, null, {timeout:3000});
+      await p.reply('/overview',stale);
+      await p.page.clock.fastForward(10000); await p.reply('/queue',queue);
+      await p.page.clock.fastForward(10000); await p.reply('/queue',queue);
+      await p.page.waitForTimeout(100);
+      assert.equal(await p.asked('/overview'),2,'stable mismatch must not refresh repeatedly');
+      await p.done();
+    },
+    'work changes during initialization wait for the first overview': async () => {
+      const p = await open(snapshots(['Atlas']), '#/pilotage', true);
+      const reading = id => ({...queue,house:{work:[{board:'default',task_id:id}],ready:[],mine:[],blocked:[],scheduled:{next:[],more:0},done:[]}});
+      await p.reply('/queue',reading('a'));
+      await p.page.clock.fastForward(10000); await p.reply('/queue',reading('b'));
+      assert.equal(await p.asked('/overview'),1,'work changes must not race initialization');
+      await p.reply('/overview',overview(['Atlas']));
+      await p.page.waitForFunction(() => calls.filter(c => c.startsWith('/overview')).length === 2, null, {timeout:3000});
+      await p.reply('/overview',overview(['Atlas'])); await p.lists('Atlas');
+      await p.done();
+    },
+    'queue completion promptly updates overview and news without a mismatch loop': async () => {
+      const p = await open({}, '#/pilotage', true); await p.reply('/config', config);
+      const work = [{board:'default',task_id:'t_work',title:'Work',project:'Atlas'}];
+      const reading = items => ({...queue, running:{total:items.length,by_project:[]}, house:{work:items,ready:[],mine:[],blocked:[],scheduled:{next:[],more:0},done:[]}});
+      const initial = {...overview(['Atlas']),counts:{running:1,review:0}};
+      await p.reply('/queue',reading(work)); await p.reply('/overview',initial); await p.lists('Atlas');
+      const runningCount = p.page.locator('.rack-counts > span').filter({hasText:'in progress'}).locator('b');
+      assert.equal(await runningCount.innerText(),'1');
+      await p.page.clock.fastForward(10000); await p.reply('/queue',reading([]));
+      await p.page.waitForFunction(() => calls.filter(c => c.startsWith('/overview')).length === 2, null, {timeout:3000});
+      const day = new Date().toISOString().slice(0,10), completed = {...initial, counts:{running:0,review:0}, projets:[{...project('Atlas'),frise:[{day,items:[{board:'default',task_id:'t_work',text:'Finished work'}]}]}]};
+      await p.reply('/overview',completed); await p.page.getByText('Finished work').waitFor({timeout:3000});
+      assert.equal(await runningCount.innerText(),'0');
+      await p.page.clock.fastForward(10000); await p.reply('/queue',reading([]));
+      await p.page.waitForTimeout(100); assert.equal(await p.asked('/overview'),2,'stable mismatch must not refresh repeatedly');
+      await p.done();
+    },
+    'overlapping polls discard old replies and failures do not loop': async () => {
+      const p = await open(snapshots(['Atlas']), '#/pilotage', true);
+      const item = id => ({board:'default',task_id:id,title:id,project:'Atlas'});
+      const reading = items => ({...queue,running:{total:items.length,by_project:[]},house:{work:items,ready:[],mine:[],blocked:[],scheduled:{next:[],more:0},done:[]}});
+      await p.reply('/queue',reading([item('a')]));
+      await p.reply('/overview',overview(['Atlas'])); await p.lists('Atlas');
+      await p.page.clock.fastForward(10000); await p.page.waitForFunction(() => pending['/queue']?.length === 1);
+      await p.page.clock.fastForward(10000); await p.page.waitForFunction(() => pending['/queue']?.length === 2);
+      await p.page.evaluate(value => pending['/queue'].splice(1,1)[0].resolve(value),reading([item('b')]));
+      await p.page.waitForFunction(() => calls.filter(c => c.startsWith('/overview')).length === 2);
+      await p.reply('/queue',reading([item('a')]));
+      await p.page.clock.fastForward(10000); await p.reply('/queue',reading([item('c')]));
+      await p.page.waitForFunction(() => calls.filter(c => c.startsWith('/overview')).length === 3);
+      await p.page.evaluate(value => pending['/overview'].splice(1,1)[0].resolve(value),overview(['Boreal'])); await p.lists('Boreal');
+      await p.reply('/overview',overview(['Obsolete'])); await p.page.waitForTimeout(100);
+      assert.equal(await p.page.locator('.rack [data-slug=obsolete]').count(),0,'older overview cannot overwrite the newer one');
+      await p.page.clock.fastForward(10000); await p.fail('/queue');
+      await p.page.clock.fastForward(10000); await p.reply('/queue',reading([item('c')]));
+      await p.page.waitForTimeout(100); assert.equal(await p.asked('/overview'),3,'old queue reply and failure do not change the baseline');
+      await p.page.clock.fastForward(10000); await p.reply('/queue',reading([]));
+      await p.page.waitForFunction(() => calls.filter(c => c.startsWith('/overview')).length === 5);
+      await p.fail('/overview'); await p.fail('/overview'); await p.page.locator('.stale').waitFor();
+      await p.page.clock.fastForward(10000); await p.reply('/queue',reading([]));
+      await p.page.waitForTimeout(100); assert.equal(await p.asked('/overview'),5,'stable work does not retry a failed overview');
+      await p.done();
+    },
     'first opening shows figures and queue while the overview is pending': async () => {
       const p = await open({}); await p.page.locator('.rack[aria-busy=true] .sk-glint').first().waitFor(); await p.reply('/config', config); await p.page.locator('.pulse-tiles[role=status][aria-busy=true] .sk-glint').first().waitFor(); await p.reply('/metrics', metrics(23)); await p.reply('/queue', queue);
       await p.page.locator('.pulse-value', {hasText: '23 / day'}).waitFor({timeout: 5000}); await p.page.locator('.queue-section').waitFor({timeout: 5000});
@@ -156,7 +226,7 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
     },
   };
   let failed = 0;
-  try { for (const [name, run] of Object.entries(cases)) { try { await run(); console.log('ok   ' + name); } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + String(e.message).split('\n').slice(0, 4).join('\n     ')); } } }
+  try { for (const [name, run] of Object.entries(cases)) { if (process.env.CASE && !name.includes(process.env.CASE)) continue; try { await run(); console.log('ok   ' + name); } catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + e.stack); } } }
   finally { await browser.close(); }
   process.exit(failed ? 1 : 0);
 })();

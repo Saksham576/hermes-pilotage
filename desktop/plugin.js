@@ -4838,7 +4838,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h(DeskNote,{desks:data.desks,running:houseOf(data).work.length}),h('div',{className:'house-scroll'},h(House,{data,onPick:onPick && (slug => { close(); onPick(slug); }),big:true}))));
   }
   const queueHeadline = (data, desks) => t(desks.blocked ? 'queueBlocked' : desks.max == null ? 'queueUnknownLimit' : data.running.total >= desks.max ? 'queueFull' : 'queueHeadline',{max:desks.max,agents:t('queueAgents' + plural(data.running.total),{running:data.running.total}),queued:t('queueQueued' + (data.counts.ready === 0 ? 'Zero' : plural(data.counts.ready)),{ready:data.counts.ready})});
-  function Queue({onPick, refresh}) {
+  function Queue({onPick, refresh, onWorkChange, overviewRunning, overviewPending, fresh}) {
     const [data,setData] = useState(() => { const d = snapshot.get('queue'); return d && d.limit && d.running && d.counts && Array.isArray(d.running.by_project) && ['ready','stale','quota'].every(k=>Array.isArray(d[k])) ? d : null; }), [error,setError] = useState('');
     const [sending,setSending] = useState(false), [said,setSaid] = useState(null), [asking,setAsking] = useState(null), fade = useRef(null), opener = useRef(null), saving = useRef(false), known = useRef(null), viewRef = useRef('');
     // The open panel or the enlarged drawing sits in the address, so « Back » closes it and a link opens it.
@@ -4849,20 +4849,34 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => () => clearTimeout(fade.current),[]);
     const status = data && data.slots;
     if (!saving.current) known.current = status;
-    const lastLoad = useRef(0), alive = useRef(false), flight = useRef(false);
+    const lastLoad = useRef(0), alive = useRef(false), flight = useRef(false), sequence = useRef(0), work = useRef(null), changed = useRef(onWorkChange), mismatch = useRef(null), deferred = useRef(false), ready = useRef(false);
+    changed.current = onWorkChange;
+    ready.current = fresh;
     const load = () => {
       // One reading at a time; one that hangs does not hold the next ones back.
       if (flight.current && Date.now() - lastLoad.current < 10000) return;
-      flight.current = true; lastLoad.current = Date.now();
-      SDK.fetchJSON(API + 'queue').then(value=>{if(alive.current){setData(value);snapshot.set('queue',value);setError('');}}).catch(()=>{if(alive.current)setError(t('readFailed'));}).finally(()=>{flight.current=false;});
+      flight.current = true; lastLoad.current = Date.now(); const request = ++sequence.current;
+      SDK.fetchJSON(API + 'queue').then(value=>{if(alive.current && request === sequence.current){
+        const next = JSON.stringify(houseOf(value).work.map(i => [i.board,i.task_id]).sort((a,b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
+        if (work.current !== null && work.current !== next) { if (ready.current && changed.current) changed.current(); else deferred.current = true; }
+        work.current = next; setData(value); snapshot.set('queue',value); setError('');
+      }}).catch(()=>{if(alive.current && request === sequence.current)setError(t('readFailed'));}).finally(()=>{if(request === sequence.current)flight.current=false;});
     };
     useEffect(() => {
       alive.current = true; load();
       const seen = () => { if (!document.hidden) load(); }, timer = setInterval(seen,10000);
       document.addEventListener('visibilitychange',seen);
-      return () => { alive.current = false; clearInterval(timer); document.removeEventListener('visibilitychange',seen); };
+      return () => { alive.current = false; sequence.current++; flight.current = false; clearInterval(timer); document.removeEventListener('visibilitychange',seen); };
     }, []);
     useEffect(() => { if (Date.now() - lastLoad.current >= 10000) load(); }, [refresh]);
+    useEffect(() => {
+      if (!fresh || overviewPending || work.current === null || !data) return;
+      if (deferred.current) { deferred.current = false; mismatch.current = JSON.stringify([work.current,data.running.total,overviewRunning]); onWorkChange && onWorkChange(); return; }
+      if (overviewRunning == null) return;
+      if (data.running.total === overviewRunning) { mismatch.current = null; return; }
+      const state = JSON.stringify([work.current,data.running.total,overviewRunning]);
+      if (mismatch.current !== state) { mismatch.current = state; onWorkChange && onWorkChange(); }
+    }, [data, overviewRunning, overviewPending, fresh, onWorkChange]);
     const limit = data && data.limit, running = data ? data.running.total : null, desks = data && desksOf(data,status);
     const notes = !limit || limit.max == null ? [] : [limit.per_profile && limit.per_profile < limit.max && t('housePerProfile',{cap:limit.per_profile,max:limit.max})].filter(Boolean);
     const say = value => { clearTimeout(fade.current); setSaid(value); if (value && !value.error) fade.current = setTimeout(() => setSaid(null),8000); };
@@ -4956,7 +4970,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       !all && next.length > 1 && h('aside',{className:'next-up'},h('h3',null,t('overviewNext')),
         h('div',{className:'next-up-list',ref:listRef},...next.map((i, n) => h('button',{key:i.board + i.task_id,type:'button','aria-current':n === at ? 'true' : undefined,onClick:() => setIndex(n)},
           h('small',null,projectName(i.project)),h('span',null,text(i.title || i.question)),h(CardModels,{board:i.board,task_id:i.task_id}),i.title && i.question !== i.title && h('em',null,...linked(i.question))))))) : error && !overviewPending ? h(LoadError,{error,reload}) : h(DeckSkeleton);
-    const queue = h(Queue,{onPick,refresh:data?.generated_at});
+    const queue = h(Queue,{onPick,refresh:data?.generated_at,onWorkChange:reload,overviewRunning:data?.counts?.running,overviewPending,fresh});
     if (part === 'deck') return h('div',{className:'overview'},pulse,deck,queue);
     return h('div',{className:'overview'},
       part === 'rest' ? null : pulse,
@@ -5646,9 +5660,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       window.addEventListener('resize', fit);
       return () => { watch && watch.disconnect(); window.removeEventListener('resize', fit); };
     }, []);
+    const overviewSequence = useRef(0);
     const reload = useCallback(async () => {
-      setOverviewPending(n => n+1);
-      try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); setData(value); syncLogos(value.projects); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { setError(readError(e)); } finally { setOverviewPending(n => n-1); }
+      const sequence = ++overviewSequence.current;
+      setOverviewPending(1);
+      try { const value = await SDK.fetchJSON(API + 'overview?done_days=' + doneDays + (since.current ? '&since=' + since.current : '')); if (sequence !== overviewSequence.current) return; setData(value); syncLogos(value.projects); snapshot.set('overview',{...value,projets:value.projets.map(({changes,...p})=>p)}); setFresh(true); setError(''); } catch (e) { if (sequence === overviewSequence.current) setError(readError(e)); } finally { if (sequence === overviewSequence.current) setOverviewPending(0); }
     }, [doneDays]);
     // The four figures load on their own: an older API without /metrics simply shows no band.
     const metricsLatest = useRef(null), metricsSequence = useRef(0);
