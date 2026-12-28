@@ -15,6 +15,14 @@ def test_queue_house_browser():
     subprocess.run(['node', str(PKG / 'tests/queue_house_browser.cjs')], check=True)
 
 
+def test_rack_header_browser():
+    import os, shutil, subprocess
+    import pytest
+    if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
+        pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
+    subprocess.run(['node', str(PKG / 'tests/rack_header_browser.cjs')], check=True)
+
+
 def test_card_code_browser():
     import os, shutil, subprocess
     import pytest
@@ -91,7 +99,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.69.1'
+    assert version == '3.69.2'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
