@@ -69,6 +69,21 @@ def post(client, action, task, **kwargs):
     return client.post('/' + action, json={'board': 'default', 'task_id': task, **kwargs})
 
 
+def test_overview_queue_count_matches_queue_including_unassigned(env):
+    client, pid = env
+    create(title='Ready with project', project_id=pid)
+    create(title='Ready without project')
+    running = create(title='Running')
+    blocked = create(title='Blocked')
+    todo = create(title='Todo')
+    with kbc.connect_closing(board='default') as conn:
+        for task, status in ((running, 'running'), (blocked, 'blocked'), (todo, 'todo')):
+            conn.execute('UPDATE tasks SET status=? WHERE id=?', (status, task))
+    overview = client.get('/overview').json()
+    queue = client.get('/queue').json()
+    assert overview['counts']['ready'] == queue['counts']['ready'] == 2
+
+
 def test_house_lists(env):
     client, pid = env
     home = Path(os.environ['HERMES_HOME'])
@@ -1240,7 +1255,7 @@ def test_overview_counts_cards_by_state_per_project(env):
     assert data['done_days'] == 7
     assert data['projets'][0]['counts'] == {'running': 1, 'review': 1, 'ready': 2, 'blocked': 2, 'done': 1}
     # The page's « in progress »: agents at work, the same number as the queue's; reviews apart.
-    assert data['counts'] == {'running': 1, 'review': 1}
+    assert data['counts'] == {'running': 1, 'review': 1, 'ready': 1}
     assert client.get('/queue').json()['running']['total'] == 1
     assert [c['text'] for c in data['projets'][0]['en_cours']] == ['run'] and [c['text'] for c in data['projets'][0]['review']] == ['rev']
     wide = client.get('/overview?done_days=30').json()

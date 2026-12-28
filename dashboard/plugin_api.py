@@ -473,7 +473,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
     groups = {p.id: [] for p in projects}
     aside_waiting = {}
     asks, triage, unassigned, loose, boards = [], [], [], [], {}
-    counts = {'running': 0, 'review': 0}  # every board, as the queue counts them: agents at work, and cards in review apart
+    counts = {'running': 0, 'review': 0, 'ready': 0}  # every board, using the queue's status counts
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
         boards[slug] = board.get('name') or slug
