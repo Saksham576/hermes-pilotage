@@ -25,8 +25,8 @@ def queue(tmp_path, monkeypatch):
     monkeypatch.setattr(block, '_card', lambda: {'assignee': None})
     monkeypatch.setattr(block, 'running_cards', lambda: (0, None))
     monkeypatch.setattr(block, '_t', lambda key: key)
-    with mock.patch.object(block.subprocess, 'run', side_effect=AssertionError('unexpected subprocess')):
-        yield cap
+    monkeypatch.setattr(block.subprocess, 'run', mock.Mock(side_effect=AssertionError('unexpected subprocess')))
+    return cap
 
 
 def test_idle_once_and_unknown_never_notifies(queue, monkeypatch):
