@@ -155,6 +155,8 @@
 .pilotage .pp-kpi{min-width:0;display:flex;flex-direction:column;font-size:12px;color:var(--ink-3);overflow-wrap:anywhere}
 .pilotage .pp-kpi strong{font:500 23px/1.2 var(--serif);color:var(--ink)}
 .pilotage .pp-kpi small{font-size:12px}
+.pilotage .pp-kpi details summary{display:block;cursor:pointer;line-height:1.2}.pilotage .pp-kpi details summary::-webkit-details-marker{display:none}.pilotage .pp-kpi details summary:hover,.pilotage .pp-kpi details[open] summary{color:var(--ink)}
+.pilotage .usage-detail,.pilotage .usage-definition{white-space:normal;overflow-wrap:anywhere}.pilotage .usage-detail{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.pilotage .usage-item{display:inline-flex;align-items:baseline;gap:3px}.pilotage .usage-item small{margin-left:3px}.pilotage .usage-definition .usage-item{margin-right:18px}
 .pilotage .pp-objective{grid-column:1/-1;margin:5px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-3);font-size:12px}
 .pilotage .op-back{display:inline-block;margin-bottom:20px;color:var(--forest)}
 .pilotage .op-page h1{margin-bottom:14px}.pilotage .op-objective{font:italic 20px/1.4 var(--serif);color:var(--ink-2)}

@@ -837,7 +837,10 @@ def public_fixture(env, monkeypatch):
             {'slug':'seul','name':'Seul','hermes_project':None,'site_url':'https://seul.test','analytics_url':None,'enabled':1}]
     def d1(token, database, sql, params=()):
         if 'FROM projects' in sql: return rows
-        if 'FROM usage_events' in sql: return [{'project':'bebe','week':4,'before':2,'recent':1}]
+        if 'FROM usage_events' in sql: return [
+            {'project':'bebe','event':'download','week':1,'before':2,'recent':1},
+            {'project':'bebe','event':'start','week':3,'before':0,'recent':1},
+            {'project':'bebe','event':'old','week':0,'before':0,'recent':1}]
         if 'FROM feedback' in sql: return [{'project':'bebe','week':3,'before':1}]
         if 'FROM interest' in sql: return [{'project':'seul','week':2,'before':0,'total':3}]
         return [{'week':7,'before':5,'total':20}]
@@ -895,7 +898,11 @@ def test_products_merge_and_compare_weeks(env, monkeypatch):
     products = response.json()['products']
     assert [p['slug'] for p in products] == ['recipe-box','seul']
     assert products[0]['kpis']['visites']['before'] == 6
-    assert products[0]['kpis']['actions']['week'] == 4
+    actions = products[0]['kpis']['actions']
+    assert actions['week'] == 4 and actions['before'] == 2
+    assert actions['events'] == [{'event':'start','week':3,'before':0}, {'event':'download','week':1,'before':2}]
+    assert all(sum(e[period] for e in actions['events']) == actions[period] for period in ('week','before'))
+    assert products[1]['kpis']['actions']['events'] == []
     assert products[0]['kpis']['retours']['before'] == 1
     assert products[0]['kpis']['inscrits']['total'] == 20
     assert products[1]['project'] is None
@@ -908,13 +915,13 @@ def test_every_figure_says_what_it_counts(env, monkeypatch):
     products = env[0].get('/products').json()['products']
     own, alone = products
     assert own['kpis']['actions']['about'] == {
-        'counts': "Événements d'usage anonymes envoyés par le produit (POST /v1/usage).", 'source': 'feedback-db'}
+        'counts': "Usages anonymes du produit (visites, lancements, clics…). Clique sur le chiffre pour le détail.", 'source': 'feedback-db'}
     assert own['kpis']['visites']['about']['source'] == 'Cloudflare Web Analytics'
     assert own['kpis']['retours']['about']['counts'].startswith('Retours reçus par le widget')
     # A product's own KPI without `description`: label and source, never a silent figure.
     assert own['kpis']['inscrits']['about'] == {'counts': None, 'source': 'lumen'}
     # Missing figures still say what they would count.
-    assert alone['kpis']['actions']['about']['counts'].startswith("Événements d'usage")
+    assert alone['kpis']['actions']['about']['counts'].startswith("Usages anonymes")
     assert alone['kpis']['prospects']['about']['counts']
     # With `description`, that sentence is the definition.
     manifest = {'project':'recipe-box', 'feedback':'bebe', 'site':'https://example.test', 'links':{},
@@ -923,6 +930,7 @@ def test_every_figure_says_what_it_counts(env, monkeypatch):
     monkeypatch.setattr(api, 'git_show', lambda path, name: json.dumps(manifest) if name == 'pilotage.json' else '')
     actions = env[0].get('/products').json()['products'][0]['kpis']['actions']
     assert actions['label'] == 'cours terminés'
+    assert 'events' not in actions
     assert actions['about'] == {'counts': 'Cours dont completedAt tombe dans la période.', 'source': 'lumen'}
     detail = env[0].get('/products/recipe-box').json()
     usage = next(a for a in detail['aspects'] if a['key'] == 'usage')
@@ -972,6 +980,7 @@ def test_missing_cloudflare_keeps_manifest_product(env, monkeypatch):
     assert result.status_code == 200
     product = result.json()['products'][0]
     assert 'missing' in product['kpis']['actions']
+    assert 'events' not in product['kpis']['actions']
     assert 'missing' in product['kpis']['inscrits']
 
 
@@ -1035,12 +1044,12 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
     db.executescript('''CREATE TABLE usage_events(project,created_at,features,event);
       CREATE TABLE feedback(project,status); CREATE TABLE interest(project,confirmed_at,utm_source);''')
     now=int(time.time())
-    db.executemany('INSERT INTO usage_events VALUES (?,?,?,?)', [('bebe',now-30,'["src-forum","src-test"]','ouvrir'),('bebe',now-20,'["src-forum"]','ouvrir')])
+    db.executemany('INSERT INTO usage_events VALUES (?,?,?,?)', [('bebe',now-30,'["src-forum","src-test"]','ouvrir'),('bebe',now-20,'["src-forum"]','ouvrir'),('bebe',now-8*86400,'[]','download'),('bebe',now-20*86400,'[]','old')])
     db.execute("INSERT INTO feedback VALUES ('bebe','new')")
     db.execute("INSERT INTO interest VALUES ('bebe',?,'forum')",(now-10,))
     def capture(token, database, sql, params=()):
         sqls.append(sql)
-        if 'project=?1' in sql:
+        if 'project=?1' in sql or 'GROUP BY project, event' in sql:
             return [dict(row) for row in db.execute(sql,params)]
         return original(token,database,sql,params)
     monkeypatch.setattr(api,'d1_query',capture)
@@ -1048,7 +1057,11 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
     assert response.status_code == 200
     aspects={x['key']:x for x in response.json()['aspects']}
     assert {'label':'Source : forum','value':2} in aspects['acquisition']['numbers']
-    assert {'label':'Action : ouvrir','value':2} in aspects['usage']['numbers']
+    assert aspects['usage']['events'] == response.json()['kpis']['actions']['events']
+    assert aspects['usage']['events'] == [{'event':'ouvrir','week':2,'before':0}, {'event':'download','week':0,'before':1}]
+    assert response.json()['kpis']['actions']['week'] == 2
+    assert response.json()['kpis']['actions']['before'] == 1
+    assert not any(n.get('label','').startswith('Action :') for n in aspects['usage']['numbers'])
     assert {'label':'À traiter','value':1} in aspects['retours']['numbers']
     assert {'label':'Inscrits confirmés','value':1} in aspects['prospects']['numbers']
     assert aspects['retours']['summary'].endswith('1 à traiter.')
