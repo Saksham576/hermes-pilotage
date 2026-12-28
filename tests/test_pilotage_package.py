@@ -91,7 +91,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.67.0'
+    assert version == '3.68.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -541,10 +541,10 @@ const src = fs.readFileSync(process.argv[1], 'utf8');
 const start = src.indexOf('  function Composer('), end = src.indexOf('  function Row(');  // useImages sits in between
 assert(start > 0 && end > start);
 let slots = [], i = 0;
-const useState = init => { const k = i++; if (!(k in slots)) slots[k] = init; return [slots[k], v => { slots[k] = v; }]; };
+const useState = init => { const k = i++; if (!(k in slots)) slots[k] = typeof init === 'function' ? init() : init; return [slots[k], v => { slots[k] = v; }]; };
 const useRef = init => { const k = i++; if (!(k in slots)) slots[k] = {current:init}; return [slots[k]][0]; };
 const useDraft = () => { const [v, s] = useState(''); return [v, s, () => s('')]; };
-const ctx = {useState, useRef, useDraft, useEffect:() => {}, useVoice:()=>({active:false}), config:{modules:{requests:false}}, keptImages:new Map(), t:k => k, icon:n => ({icon:n}), Array, Promise, String, Math,
+const ctx = {useState, useRef, useDraft, useEffect:() => {}, useVoice:()=>({active:false}), config:{modules:{requests:false}}, keptImages:new Map(), pendingImages:new Map(), t:k => k, icon:n => ({icon:n}), Array, Promise, String, Math,
   h:(type, props, ...kids) => ({type, props:props || {}, kids})};
 vm.runInNewContext(src.slice(start, end) + '\nthis.Composer = Composer;', ctx);
 const sent = [];

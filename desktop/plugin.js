@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.67.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.68.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -3206,7 +3206,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   // Drafts (3.12): what is being typed survives a page reload, a plugin update or an app restart.
   // One localStorage entry per field, written 300 ms after the last keystroke and when the page hides,
-  // removed when the text is sent or emptied, dropped after DRAFT_DAYS. Images are not kept.
+  // removed when the text is sent or emptied, dropped after DRAFT_DAYS. Images are kept only in memory.
   const DRAFT = 'pilotage:draft:', DRAFT_DAYS = 14;
   function draftRead(key, initial = '') {
     if (!key) return initial;
@@ -3245,6 +3245,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   const cardDraft = (kind, card) => kind + ':' + card.board + ':' + card.task_id;
   const keptImages = new Map();
+  const pendingImages = new Map();
   function useOutbox(reload) {
     const [entries,setEntries] = useState([]);
     const store = useRef([]), timers = useRef(new Map()), alive = useRef(true), reloadRef = useRef(reload), serial = useRef(0);
@@ -3344,11 +3345,18 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // Images picked for a reply or a request (button, paste, drop): at most 4, PNG/JPEG/GIF/WebP, 10 MB each.
   function useImages(busy, key) {
     const restored = () => (keptImages.get(key) || []).map(image => ({...image,preview:'data:'+image.type+';base64,'+image.data}));
-    const [images,setImages] = useState(restored), [error,setError] = useState(''), [reading,setReading] = useState(false);
+    const pending = pendingImages.get(key);
+    const [images,setImages] = useState(restored), [error,setError] = useState(''), [reading,setReading] = useState(!!pending);
     const fileInput = useRef(null), imageRef = useRef(images), lock = useRef(false);
-    async function addFiles(files) {
-      if (lock.current || busy) return;
+    useEffect(() => {
+      let active = true;
+      if (pending) pending.then(() => { if (active) { imageRef.current = restored(); setImages(imageRef.current); setReading(false); } });
+      return () => { active = false; };
+    }, [key]);
+    function addFiles(files) {
+      if (lock.current || busy || (key && pendingImages.has(key))) return;
       lock.current = true; setReading(true); setError('');
+      const task = (async () => {
       const accepted = [], allowed = ['image/png','image/jpeg','image/gif','image/webp'];
       for (const file of Array.from(files)) {
         if (!allowed.includes(file.type)) { setError(t('imageType')); continue; }
@@ -3359,15 +3367,17 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           accepted.push({name:file.name || 'image',type:file.type,data:String(data).split(',')[1],preview:data});
         } catch (_) { setError(t('imageRead')); }
       }
-      imageRef.current = [...imageRef.current,...accepted]; setImages(imageRef.current); if (keptImages.has(key)) keptImages.set(key,imageRef.current.map(({name,type,data})=>({name,type,data}))); setReading(false); lock.current = false;
+      imageRef.current = [...imageRef.current,...accepted]; setImages(imageRef.current); if (key && imageRef.current.length) keptImages.set(key,imageRef.current.map(({name,type,data})=>({name,type,data}))); setReading(false); lock.current = false;
+      })();
+      if (key) { pendingImages.set(key,task); task.then(() => pendingImages.delete(key)); }
     }
-    const remove = index => { imageRef.current = imageRef.current.filter((_,i)=>i!==index); setImages(imageRef.current); if (keptImages.has(key)) keptImages.set(key,imageRef.current.map(({name,type,data})=>({name,type,data}))); };
+    const remove = index => { imageRef.current = imageRef.current.filter((_,i)=>i!==index); setImages(imageRef.current); if (keptImages.has(key)) { if (imageRef.current.length) keptImages.set(key,imageRef.current.map(({name,type,data})=>({name,type,data}))); else keptImages.delete(key); } };
     const clear = () => { imageRef.current = []; setImages([]); keptImages.delete(key); setError(''); };
     const payload = () => images.map(({name,type,data})=>({name,type,data}));
     const zone = {onDragOver:e=>e.preventDefault(),onDrop:e=>{e.preventDefault();addFiles(e.dataTransfer.files);},onPaste:e=>{const files=Array.from(e.clipboardData.files); if(files.length){e.preventDefault();addFiles(files);}}};
     const input = h('input',{ref:fileInput,type:'file',accept:'image/png,image/jpeg,image/gif,image/webp',multiple:true,hidden:true,onChange:e=>{addFiles(e.target.files);e.target.value='';}});
     const button = h('button',{type:'button',className:'composer-btn','aria-label':t('attachImage'),title:t('attachImage'),disabled:busy || reading,onClick:()=>fileInput.current.click()},icon('image'));
-    const thumbs = (images.length>0 || reading) && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy,onClick:()=>remove(i)},'×'))),reading && loadingBox(t('sheetLoading'),'composer-thumb composer-reading',sk('100%','composer-reading-sk')));
+    const thumbs = (images.length>0 || reading) && h('div',{className:'composer-images'},...images.map((image,i)=>h('div',{className:'composer-thumb',key:i},h('img',{src:image.preview,alt:''}),h('button',{type:'button',className:'composer-remove','aria-label':t('removeImage'),title:t('removeImage'),disabled:busy || reading,onClick:()=>remove(i)},'×'))),reading && loadingBox(t('sheetLoading'),'composer-thumb composer-reading',sk('100%','composer-reading-sk')));
     return {images, error, reading, clear, payload, zone, input, button, thumbs};
   }
   function Row({item, triage, profiles, reload, deck, outbox, focusReply, stale}) {
@@ -3447,8 +3457,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const suffix = home ? ':' + home : '';
     const [value,setValue,clearValue] = useDraft('request' + suffix), [project,setProject] = useDraft('request-project' + suffix, home);
     const [open,setOpen] = useState(() => !!value.trim()), [pending,setPending] = useState(false), [message,setMessage] = useState(''), [sent,setSent] = useState(null), [pickerOpen,setPickerOpen] = useState(false);
-    // Images go with the request and land on its card as attachments (owner, 20/12). Not kept as a draft.
-    const area = useRef(null), pick = useImages(pending), voice = useVoice(spoken=>setValue(value ? value + '\n' + spoken : spoken),pending);
+    // Images stay in memory while navigating; they are never written to localStorage.
+    const area = useRef(null), pick = useImages(pending,'request' + suffix), voice = useVoice(spoken=>setValue(value ? value + '\n' + spoken : spoken),pending);
     useEffect(()=>{ if(area.current) { area.current.style.height='auto'; area.current.style.height=Math.min(area.current.scrollHeight, window.innerHeight * .4)+'px'; } },[value,open]);
     useEffect(()=>{ const show=()=>setOpen(true); window.addEventListener('pilotage-open-request',show); return ()=>window.removeEventListener('pilotage-open-request',show); },[]);
     useEffect(()=>{ if (!open) return; const esc=e=>{if (e.key === 'Escape') close();}; window.addEventListener('keydown',esc); return ()=>window.removeEventListener('keydown',esc); },[open,voice.state]);
@@ -3463,12 +3473,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       finally { setPending(false); }
     }
     const close = () => { if(voice.state === 'starting' || voice.state === 'recording') voice.cancel(); setOpen(false); setPickerOpen(false); setSent(null); setMessage(''); };
-    return h('div',{className:'ask-fab'},
+    return h('div',{className:'ask-fab',...pick.zone,onDrop:e=>{if(e.dataTransfer.files.length && !pending){setOpen(true);setSent(null);} pick.zone.onDrop(e);},onPaste:e=>{if(e.clipboardData.files.length && !pending){setOpen(true);setSent(null);} pick.zone.onPaste(e);}},
       open && h('div',{className:'ask-panel',role:'dialog','aria-label':t('request')},
         h('div',{className:'ask-head'},h('h3',null,t('requestQuestion')),h('button',{type:'button',className:'ask-x','aria-label':t('close'),onClick:close},'×')),
         sent ? h('div',{className:'ask-sent',role:'status'},h('p',{className:'ok'},t('requestSent')),h('p',null,text(t('requestFollowup'))),
             h('div',{className:'ask-row'},h('span',{className:'ask-card'},t('cardPrefix'),cardId(sent.board,sent.task_id)),button(t('another'),()=>setSent(null),'btn'))) :
-        h('div',{className:'ask-form',...pick.zone},
+        h('div',{className:'ask-form'},
           h('textarea',{ref:area,value,autoFocus:true,disabled:pending,placeholder:t('requestPlaceholder'),onChange:e=>setValue(e.target.value),onKeyDown:e=>{if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if(!voice.active) send(); }}}),
           pick.thumbs,
           voice.status,

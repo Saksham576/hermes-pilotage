@@ -132,7 +132,7 @@ const useRef=init=>{const k=i++;return slots[k]||(slots[k]={current:init});};
 const useDraft=()=>{const [v,set]=useState('');return [v,set,()=>set('')];};
 class Recorder { static isTypeSupported(t){return t.startsWith('audio/webm')} constructor(){this.mimeType='audio/webm';this.state='inactive'} start(){this.state='recording'} stop(){this.state='inactive';this.ondataavailable({data:new Blob(['audio'])});this.onstop()} }
 class Reader {readAsDataURL(){this.result='data:audio/webm;base64,YXVkaW8=';this.onload()}}
-const ctx={useState,useRef,useDraft,useEffect:()=>{},MediaRecorder:Recorder,FileReader:Reader,Blob,setInterval,clearInterval,keptImages:new Map(),config:{modules:{requests:false}},
+const ctx={useState,useRef,useDraft,useEffect:()=>{},MediaRecorder:Recorder,FileReader:Reader,Blob,setInterval,clearInterval,keptImages:new Map(),pendingImages:new Map(),config:{modules:{requests:false}},
  navigator:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}},
  h:(type,props,...kids)=>({type,props:props||{},kids:kids.flat().filter(x=>x!=null&&x!==false)}),
  t:k=>k,icon:k=>k,button:(label,fn,cls,disabled)=>({type:'button',props:{onClick:fn,disabled},kids:[label]}),

@@ -195,7 +195,7 @@ The milestone card goes to `requests.assignee` (in triage when unset) on the pro
 
 ## Request form
 
-Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes. Up to 4 images (button, paste or drop; PNG, JPEG, GIF or WebP, 10 MB each) go with the request: they are stored as the card's attachments and listed with their path at the end of its body, so the worker can open them.
+Adds a « What do you need? » button on every page; it opens a box that files a card for one assignee. At widths below 600 px it sits beside Communications in the bottom bar instead of floating over the page. Its draft is kept when the form closes. Up to 4 images (button, paste or drop; PNG, JPEG, GIF or WebP, 10 MB each) go with the request: they are stored as the card's attachments and listed with their path at the end of its body, so the worker can open them. Paste or drop on the widget, including its header or closed button; a drop on the closed button opens the form. Unsent images survive closing the form and navigating away in the same running page, but are kept only in memory, not localStorage, and are lost on page reload or app restart. They remain after a failed send and are cleared after a successful send or individual removal.
 
 The microphone button records a voice note (at most 5 minutes; the page needs HTTPS or localhost and microphone access). Hermes transcribes it with the speech-to-text set under `stt:` and appends the text to the box, to read and correct before sending. The audio is not kept or attached. The same microphone also sits on the card reply field.
 
