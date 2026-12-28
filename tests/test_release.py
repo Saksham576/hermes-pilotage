@@ -497,6 +497,32 @@ def wait_published(api):
     raise AssertionError('publication did not end')
 
 
+def test_api_unpublished_titles_follow_stable_and_deliverable(api):
+    p = api.project
+    (p.repo / 'pilotage.json').write_text(json.dumps({'release': {'test': 'exit 0', 'deliverables': {'web': {'test': 'exit 0', 'version_file': 'web/VERSION'}}}}))
+    (p.repo / 'web').mkdir()
+    (p.repo / 'web/VERSION').write_text('1.0')
+    base = p.commit(name='baseline')
+    run(p.origin, 'update-ref', 'refs/heads/stable', base)
+    run(p.origin, 'update-ref', 'refs/heads/pilotage/web/stable', base)
+    api.post('stage', {'stage': 'testers'})
+    assert api.view()['unpublished'] == []
+    assert api.client.post('/projects/example/release/stage?deliverable=web', json={'stage': 'testers'}).status_code == 200
+    (p.repo / 'web/feature').write_text('feature')
+    run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'Add web feature')
+    p.commit(name='other')
+    (p.repo / 'web/wip').write_text('x')
+    run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'WIP: unfinished')
+    run(p.repo, 'checkout', '-b', 'side', base)
+    (p.repo / 'web/side').write_text('side')
+    run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'Side feature')
+    run(p.repo, 'checkout', 'main'); run(p.repo, 'merge', '--no-ff', 'side', '-m', 'Merge side')
+    run(p.repo, 'push', 'origin', 'main')
+    assert api.view()['unpublished'] == ['Side feature', 'other', 'Add web feature']
+    named = api.client.get('/projects/example/release?deliverable=web').json()
+    assert named['unpublished'] == ['Side feature', 'Add web feature']
+
+
 def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
     monkeypatch.setattr(subprocess, 'run', lambda *a, **k: pytest.fail('no command in the building stage'))
     assert api.view() == {'stage': 'building'}
@@ -598,7 +624,7 @@ def test_api_commit_links(api, monkeypatch):
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
     assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
-                    'pending': None, 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
+                    'pending': None, 'unpublished': [], 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
     pending = api.post('prepare')['pending']
     sha = api.project.commit(name='later')

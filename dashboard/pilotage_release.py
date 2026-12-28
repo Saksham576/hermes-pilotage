@@ -153,6 +153,19 @@ def commit_links(folder, main, stable):
     return tuple(base + sha if isinstance(sha, str) and re.fullmatch(r'[0-9a-f]{40,64}', sha) else None for sha in (main, stable))
 
 
+def unpublished(folder, stable, head, deliverable=None):
+    if not stable:
+        return []
+    args = ['log', '--no-merges', '--format=%s', f'{stable}..{head}']
+    if deliverable is not None:
+        path = release_config(folder, head, deliverable).get('version_file')
+        if path is not None:
+            if not isinstance(path, str) or not re.fullmatch(r'[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/VERSION', path):
+                raise ValueError('invalid version_file')
+            args.extend(['--', str(Path(path).parent)])
+    return [title for title in git(folder, *args).splitlines() if not re.match(r'^\s*wip\b', title, re.I)]
+
+
 def fetch(folder, online=True, deliverable=None):
     """Default branch, its head and origin/stable; `online=False` reads what the last fetch left."""
     try:
