@@ -2899,6 +2899,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relTag:'Version to publish', relTagHelp:'Commit subjects since stable; review and edit these notes before publishing.',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
       siteReady:'{name} {version} is ready to go online', sitePublish:'Put {version} online', sitePublished:'{version} is online', siteReceive:'Your visitors see this version.', siteReverted:'{version} is online again', sitePublishing:'Going online', siteFailed:'Going online failed', siteStill:'{current} is still online.', siteDrift:'{online} is online, while the published version is {current}.', siteUnknown:'The public address is not responding, or does not say which version it shows.', siteAgain:'Put {current} online again', siteReturning:'Going back to {version}', siteBackError:'Going back to {to} failed.', sitePublic:'Public site', sitePreview:'Preview', siteTries:'Try first, on the preview', relStep_deploy:'Site deployed', relStep_online:'Public address verified',
+      relNotes:'Release notes', relNotesPending:'The waiting milestone is not rewritten: this applies to the next draft.',
       relTitle:'Milestone', relLoading:'Reading the versions…', relReadFailed:'The versions of this project could not be read.', relStage:'Stage', relBuilding:'Building', relTesters:'With testers', relToTesters:'Nothing is published now: the stable version only moves when you publish a milestone.', relToBuilding:'Those who follow “stable” get nothing new; published versions stay in place.', relClosed:'Pending milestone closed.', relStageLocked:'Publishing: the stage can be changed once it is done.', relReady:'Milestone ready to publish', relNone:'no stable version yet', relPrepare:'Prepare a milestone', relNothing:'Nothing new since the stable version.', relDrafting:'An agent is writing the milestone.', relRemark:'Your remark: {remark}', relCancel:'Cancel this milestone', relReadyTitle:'{name} {version} is ready to publish', relNothingOut:'Nothing ships until you approve it.', relChangelog:'Changelog, editable', relTries:'Try first', relPublish:'Publish {version} to stable', relNotYet:'Not yet', relMissing:'What is missing?', relMissingHelp:'Your answer goes to the project’s agent. Stable does not move.', relSend:'Send to the agent', relReturn:'Back', relPublishing:'Publishing', relStep_tests:'Tests run again on this version', relStep_release:'Tag v{version} and changelog published', relStep_stable:'The stable branch moves forward', relState_done:'done', relState_running:'running', relState_failed:'failed', relState_waiting:'waiting', relFailed:'Publishing failed', relStill:'The stable branch did not move.', relDetail:'Details', relPublished:'{version} is the stable version', relReceive:'Those who chose “stable” get it at their next update.', relLog:'Published changelog', relRevert:'Go back to {version}', relReverted:'{version} is the stable version again', relRevertedHelp:'{from} stays in {branch}. Data saved in between does not change.',
       sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
       sheetSave:'Save', sheetLoading:'Loading…', sheetEdit:'Edit description', sheetResult:'Result', sheetComment:'Comment', sheetCommentPlaceholder:'Add a comment…', sheetRequeue:'Note & requeue', sheetStatus:'Status', sheetLocked:'This status is managed by the dispatcher.', sheetCopyId:'Copy id', sheetCopyTitle:'Copy title', sheetArchive:'Archive', sheetProfileDefault:'Profile default', sheetUnassigned:'Unassigned', sheetPriority:'Priority', sheetBlockReason:'Block reason', sheetRecurrences:'Block recurrences', sheetFailures:'Consecutive failures', sheetWorkspace:'Workspace', sheetBlockedBy:'Blocked by', sheetBlocks:'Blocks', sheetCreatedBy:'Created by', sheetWorker:'Worker pid', sheetAttach:'Attach a file',
@@ -2944,6 +2945,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relTag:'Version à publier', relTagHelp:'Titres des commits depuis stable : relis et adapte ces notes avant publication.',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
       siteReady:'{name} {version} est prêt à mettre en ligne', sitePublish:'Mettre la {version} en ligne', sitePublished:'La {version} est en ligne', siteReceive:'Tes visiteurs voient cette version.', siteReverted:'La {version} est de nouveau en ligne', sitePublishing:'Mise en ligne en cours', siteFailed:'La mise en ligne a échoué', siteStill:'La {current} est toujours en ligne.', siteDrift:'La {online} est en ligne, alors que la version publiée est la {current}.', siteUnknown:'L’adresse publique ne répond pas, ou ne dit pas quelle version elle montre.', siteAgain:'Remettre la {current} en ligne', siteReturning:'Retour à la {version} en cours', siteBackError:'Le retour à la {to} a échoué.', sitePublic:'Site public', sitePreview:'Aperçu', siteTries:'À essayer avant, sur l’aperçu', relStep_deploy:'Site mis en ligne', relStep_online:'Adresse publique vérifiée',
+      relNotes:'Notes de version', relNotesPending:'Le jalon en attente n’est pas réécrit : ce choix vaut pour la prochaine rédaction.',
       relTitle:'Jalon', relLoading:'Lecture des versions…', relReadFailed:'Les versions de ce projet n’ont pas pu être lues.', relStage:'Stade', relBuilding:'En construction', relTesters:'Avec testeurs', relToTesters:'Rien n’est publié maintenant : la version stable ne bouge que quand tu publies un jalon.', relToBuilding:'Ceux qui suivent « stable » ne reçoivent rien de nouveau ; les versions publiées restent en place.', relClosed:'Jalon en attente fermé.', relStageLocked:'Publication en cours : le stade se change quand elle est finie.', relReady:'Jalon prêt à publier', relNone:'pas encore de version stable', relPrepare:'Préparer un jalon', relNothing:'Rien de nouveau depuis la version stable.', relDrafting:'Un agent rédige le jalon.', relRemark:'Ta remarque : {remark}', relCancel:'Annuler ce jalon', relReadyTitle:'{name} {version} est prêt à publier', relNothingOut:'Rien ne sort tant que tu n’as pas validé.', relChangelog:'Changelog, modifiable', relTries:'À essayer avant', relPublish:'Publier la {version} en stable', relNotYet:'Pas encore', relMissing:'Qu’est-ce qui manque ?', relMissingHelp:'Ta réponse part à l’agent du projet. Stable ne bouge pas.', relSend:'Envoyer à l’agent', relReturn:'Retour', relPublishing:'Publication en cours', relStep_tests:'Tests relancés sur cette version', relStep_release:'Tag v{version} et changelog publiés', relStep_stable:'La branche stable avance', relState_done:'fait', relState_running:'en cours', relState_failed:'en échec', relState_waiting:'en attente', relFailed:'La publication a échoué', relStill:'La branche stable n’a pas bougé.', relDetail:'Détail', relPublished:'La {version} est la version stable', relReceive:'Ceux qui ont choisi « stable » la reçoivent à leur prochaine mise à jour.', relLog:'Changelog publié', relRevert:'Revenir à la {version}', relReverted:'La {version} est de nouveau la version stable', relRevertedHelp:'La {from} reste dans {branch}. Les données enregistrées entre-temps ne changent pas.',
       sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
       sheetSave:'Enregistrer', sheetLoading:'Chargement…', sheetEdit:'Modifier la description', sheetResult:'Résultat', sheetComment:'Commenter', sheetCommentPlaceholder:'Ajouter un commentaire…', sheetRequeue:'Note et relance', sheetStatus:'Statut', sheetLocked:'Ce statut est géré par le répartiteur.', sheetCopyId:'Copier l’identifiant', sheetCopyTitle:'Copier le titre', sheetArchive:'Archiver', sheetProfileDefault:'Par défaut du profil', sheetUnassigned:'Non affectée', sheetPriority:'Priorité', sheetBlockReason:'Motif du blocage', sheetRecurrences:'Blocages répétés', sheetFailures:'Échecs consécutifs', sheetWorkspace:'Espace de travail', sheetBlockedBy:'Bloquée par', sheetBlocks:'Bloque', sheetCreatedBy:'Créée par', sheetWorker:'PID de l’agent', sheetAttach:'Joindre un fichier',
@@ -5109,9 +5111,22 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       h('input',{ref:input,type:'file',hidden:true,accept:'image/png,image/jpeg,image/gif,image/webp,image/svg+xml',onChange:choose}),
       menu && h('span',{className:'menu-list'},h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);input.current?.click();}},t('logoChange')),h('button',{type:'button',className:'btn',onClick:()=>{setMenu(false);send(null,logo);}},t('logoRemove'))));
   }
+  function ReleaseSegment({id, label, name, options, value, busy, disabled, choose}) {
+    const move = e => {
+      if (!/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) return;
+      e.preventDefault();
+      const [first,second] = e.currentTarget.parentElement.children;
+      const next = e.key === 'Home' ? first : e.key === 'End' ? second : e.currentTarget === first ? second : first;
+      next.focus(); choose(next.dataset[name]);
+    };
+    return h('div',{className:'release-stage-group'},
+      h('span',{id,className:'release-stage-label'},label),
+      h('div',{className:'release-seg',role:'radiogroup','aria-labelledby':id,'aria-busy':!!busy,'aria-disabled':disabled || undefined},
+        ...options.map(([key,title]) => h('button',{key,type:'button',role:'radio',['data-' + name]:key,'aria-checked':value === key,tabIndex:value === key ? 0 : -1,disabled,onClick:() => choose(key),onKeyDown:move},text(title)))));
+  }
   // Project stage, applied at once; « Undo » asks the server to restore what the change closed.
-  function ProjectStage({slug, testers, pending, running, reload, refresh}) {
-    const [pick,setPick] = useState(null), [error,setError] = useState(''), [said,setSaid] = useState(null), sending = useRef(false);
+  function ProjectStage({slug, testers, pending, running, language, adopt, reload, refresh}) {
+    const [pick,setPick] = useState(null), [langPick,setLangPick] = useState(null), [error,setError] = useState(''), [said,setSaid] = useState(null), sending = useRef(false), langSending = useRef(false);
     useEffect(() => { if (!said) return undefined; const timer = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(timer); }, [said]);
     const real = testers ? 'testers' : 'building', value = pick || real, locked = running;
     async function choose(stage, restore) {
@@ -5123,17 +5138,17 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       } catch (e) { setError(readError(e)); if (testers) refresh(); }
       try { await reload(); } finally { sending.current = false; setPick(null); }
     }
-    const move = e => {
-      if (!/^(Arrow(Left|Right|Up|Down)|Home|End)$/.test(e.key)) return;
-      e.preventDefault();
-      const [first,second] = e.currentTarget.parentElement.children;
-      const next = e.key === 'Home' ? first : e.key === 'End' ? second : e.currentTarget === first ? second : first;
-      next.focus(); choose(next.dataset.stage);
-    };
+    async function chooseLanguage(next) {
+      if (langSending.current || next === language) return;
+      langSending.current = true; setLangPick(next); setError('');
+      try { adopt(await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/release/language',{method:'POST',body:JSON.stringify({language:next})})); }
+      catch (e) { setError(readError(e)); }
+      finally { langSending.current = false; setLangPick(null); }
+    }
     return h('div',{className:'release-stage'},
-      h('span',{id:'stage-' + slug,className:'release-stage-label'},t('relStage')),
-      h('div',{className:'release-seg',role:'radiogroup','aria-labelledby':'stage-' + slug,'aria-busy':!!pick,'aria-disabled':locked || undefined},
-        ...[['building','relBuilding'],['testers','relTesters']].map(([key,label]) => h('button',{key,type:'button',role:'radio','data-stage':key,'aria-checked':value === key,tabIndex:value === key ? 0 : -1,disabled:locked,onClick:() => choose(key),onKeyDown:move},text(t(label))))),
+      h(ReleaseSegment,{id:'stage-' + slug,label:t('relStage'),name:'stage',options:[['building',t('relBuilding')],['testers',t('relTesters')]],value,busy:pick,disabled:locked,choose}),
+      testers && language && h(ReleaseSegment,{id:'language-' + slug,label:t('relNotes'),name:'language',options:[['fr','Français'],['en','English']],value:langPick || language,busy:langPick,choose:chooseLanguage}),
+      testers && language && pending && pending.language !== (langPick || language) && h('p',{className:'release-stage-note'},text(t('relNotesPending'))),
       locked && h('p',{className:'release-stage-note'},text(t('relStageLocked'))),
       h('div',{className:'release-said',role:'status'},said && [
         h('span',{key:'t'},text((said.closed ? t('relClosed') + ' ' : '') + t(said.stage === 'testers' ? 'relToTesters' : 'relToBuilding'))),
@@ -5174,7 +5189,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       } catch (e) { setFailure(readError(e)); }
       finally { sending.current = false; setBusy(false); }
     }
-    const control = h(ProjectStage,{slug,testers,pending,running,reload,refresh:load});
+    const adopt = value => { serial.current++; setView(value); setUnread(''); };
+    const control = h(ProjectStage,{slug,testers,pending,running,language:view?.language,adopt,reload,refresh:load});
     const block = (...kids) => h(Fragment,null,control,kids.length > 0 && h('section',{className:'section release','aria-live':'polite','aria-label':t('relTitle')},...kids));
     if (!testers || view && view.stage !== 'testers') return block();
     if (!view) return block(unread ? h(ReadFailed,{what:t('relReadFailed'),retry:load}) : loadingBox(t('relLoading'),'release-loading',
@@ -5890,7 +5906,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .release-stage .release-error{white-space:pre-line}
 .pilotage .release-revert{margin-left:auto}
 .pilotage .release-loading .sk{margin:0}.pilotage .release-loading .sk-title{height:20px}.pilotage .release-loading .release-version-sk{height:34px}.pilotage .release-loading .release-line-sk{height:2px}.pilotage .release-loading .release-log-sk{height:124px;border-radius:var(--r-control)}.pilotage .release-loading .release-button-sk{height:44px;max-width:100%;border-radius:var(--r-control)}
-.pilotage .release-stage{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 18px}
+.pilotage .release-stage{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;margin:0 0 18px}
+.pilotage .release-stage-group{display:inline-flex;align-items:center;gap:12px;max-width:100%}
 .pilotage .release-stage-label{color:var(--muted);font:600 12px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase}
 .pilotage .release-seg{display:inline-flex;max-width:100%;border:1px solid var(--line-strong);border-radius:var(--r-control)}
 .pilotage .release-seg button{min-height:44px;padding:0 14px;border:0;border-radius:var(--r-control);background:transparent;color:var(--ink)}
@@ -5904,7 +5921,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .release-said span{flex:0 1 auto;overflow-wrap:anywhere}
 .pilotage .release-stage .release-error{color:var(--red-text)}
 .pilotage .strip-release{display:inline-flex;flex:none;margin-left:auto;color:var(--ok)}.pilotage .strip-release+.strip-badge{margin-left:0}
-@media(max-width:480px){.pilotage .release-actions .btn{flex:1 1 100%}.pilotage .release-revert{margin-left:0}}
+@media(max-width:480px){.pilotage .release-actions .btn{flex:1 1 100%}.pilotage .release-revert{margin-left:0}.pilotage .release-stage-group{flex:1 0 100%;flex-direction:column;align-items:flex-start;gap:6px}}
 `;
   // Pictograms: provider, project, profile, state and section marks.
   const CSS_MARKS = `

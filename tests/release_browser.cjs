@@ -12,15 +12,15 @@ const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content
 
 const entry = `import React from 'react'; import {createRoot} from 'react-dom/client'; import plugin, {Body} from './plugin.js';
 const log = '- Dicte ta demande à la voix, relis le texte, puis envoie-la.\\n- Ce qui t’attend passe en premier.\\n- Les blocs de code se copient dans les fiches.';
-const ready = {status:'ready',sha:'abc123',version:'3.60',changelog:log,targets:[{sha:'old123',version:'3.59',changelog:'- Ancien changement'}],tries:['Dicter une demande et corriger le texte','Ouvrir la vue d’ensemble sur ton téléphone'],card:{board:'default',task_id:'t_rel'},steps:[],error:null,detail:null,remark:null};
-const base = {stage:'testers',error:null,branch:'main',main:'3.60',stable:'3.55',news:true,pending:ready,previous:null,published:null,back:null};
+const ready = {language:'fr',status:'ready',sha:'abc123',version:'3.60',changelog:log,targets:[{sha:'old123',version:'3.59',changelog:'- Ancien changement'}],tries:['Dicter une demande et corriger le texte','Ouvrir la vue d’ensemble sur ton téléphone'],card:{board:'default',task_id:'t_rel'},steps:[],error:null,detail:null,remark:null};
+const base = {language:'fr',stage:'testers',error:null,branch:'main',main:'3.60',stable:'3.55',news:true,pending:ready,previous:null,published:null,back:null};
 window.states = (tests,release,stable) => [{key:'tests',state:tests},{key:'release',state:release},{key:'stable',state:stable}];
 window.views = {atlas:structuredClone(base), borealis:{...structuredClone(base),pending:null,news:false,main:'1.0',stable:'1.0'}};
 window.testers = new Set(['atlas','borealis']); window.shut = {}; window.calls = []; window.posts = []; window.fail = false;
 const project = slug => ({slug,name:slug[0].toUpperCase()+slug.slice(1),status:'avance',frise:[],en_cours:[],attend:slug==='atlas'?[{me:true,task_id:'t_ask',board:'default'}]:[],changes:{total:0}});
 const names = ['atlas','borealis','cedar'];
 const overview = () => ({generated_at:Math.floor(Date.now()/1000),projets:names.map(project),a_toi:[{board:'default',task_id:'t_ask',project:'Atlas',question:'Blue or red?',since:0}],a_trier:[],hors_projet:[],de_cote:[],projects:names.map(project),boards:{},profiles:[],releases:Object.fromEntries([...testers].map(s=>[s,{ready:views[s]?.pending?.status==='ready'}]))});
-const after = {prepare:v=>({...v,pending:{...ready,status:'drafting'}}),cancel:v=>({...v,pending:null}),publish:(v,b)=>({...v,pending:{...v.pending,status:'publishing',changelog:b.changelog,error:null,detail:null,steps:states('running','waiting','waiting')}}),
+const after = {language:(v,b)=>({...v,language:b.language}),prepare:v=>({...v,pending:{...ready,status:'drafting'}}),cancel:v=>({...v,pending:null}),publish:(v,b)=>({...v,pending:{...v.pending,status:'publishing',changelog:b.changelog,error:null,detail:null,steps:states('running','waiting','waiting')}}),
   revise:(v,b)=>({...v,pending:{...v.pending,status:'drafting',remark:b.remark}}),back:(v,b)=>({...v,pending:null,published:null,previous:null,stable:b.version,back:{from:v.stable,to:b.version}})};
 const rest = async (url, opts={}) => {
   const [route] = url.split('?'); calls.push(url);
@@ -74,6 +74,8 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await page.goto('http://pilotage.test/#/pilotage?project=cedar');
     await page.locator('.release-stage').waitFor();
     assert.equal(await block.count(), 0); assert.equal(await count('/projects/cedar/release'), 0);
+    const notes = page.getByRole('radiogroup', {name:'Notes de version'});
+    assert.equal(await notes.count(), 0);
     const group = page.getByRole('radiogroup', {name: 'Stade'}), radio = name => group.getByRole('radio', {name}), said = page.locator('.release-said');
     const building = radio('En construction'), withTesters = radio('Avec testeurs'), undo = said.getByRole('button', {name: 'Annuler'});
     const fill = l => l.evaluate(n => getComputedStyle(n).backgroundColor);
@@ -96,6 +98,14 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await block.locator('.release-loading').waitFor(); await shot('loading');
     await page.evaluate(() => { window.holdRead = false; releaseRead(); });
     await say('Atlas 3.60 est prêt à publier'); await say('Rien ne sort tant que tu n’as pas validé.');
+    await notes.waitFor(); const french = notes.getByRole('radio',{name:'Français'}), english = notes.getByRole('radio',{name:'English'});
+    assert(await french.isChecked()); assert((await english.boundingBox()).height >= 44);
+    await english.click(); assert(await english.isChecked());
+    await page.getByText('Le jalon en attente n’est pas réécrit : ce choix vaut pour la prochaine rédaction.').waitFor();
+    assert.deepEqual(await posted(), [{action:'language',body:{language:'en'}}]);
+    await page.waitForFunction(() => document.querySelector('#language-atlas + .release-seg')?.getAttribute('aria-busy') === 'false');
+    await english.focus(); await page.keyboard.press('Home'); await page.waitForTimeout(300); assert(await french.isChecked());
+    assert.deepEqual(await posted(), [{action:'language',body:{language:'fr'}}]);
     const area = block.getByRole('textbox', {name: 'Changelog, modifiable'});
     const versionTrigger = block.getByRole('button', {name:'Version à publier: v3.60'});
     assert.equal(await block.locator('.release-track').getByRole('button', {name:'Version à publier: v3.60'}).count(), 1);
@@ -144,7 +154,7 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     assert.deepEqual(await posted(), [{action: 'publish', body: {sha: 'abc123', changelog: '- Ma version\n- du changelog'}}]);
     assert.equal(await block.locator('.release-steps li').count(), 3);
     assert.equal(await block.getByRole('button').count(), 0);
-    assert(await building.isDisabled() && await withTesters.isDisabled());
+    assert(await building.isDisabled() && await withTesters.isDisabled()); assert(!await english.isDisabled());
     await page.getByText('Publication en cours : le stade se change quand elle est finie.').waitFor(); await full('stage-locked');
     await page.evaluate(() => { views.atlas.pending.steps = states('done', 'running', 'waiting'); });
     await block.locator('.release-steps li.is-done').waitFor({timeout: 10000});
@@ -172,13 +182,16 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await click('Annuler ce jalon'); await block.getByRole('button', {name: 'Préparer un jalon'}).waitFor();
     assert.deepEqual((await posted()).map(p => p.action), ['prepare', 'cancel']);
 
-    await page.evaluate(() => Object.assign(window, {draft: {status: 'ready', sha: 'def456', version: '3.60', changelog: '- Brouillon', tries: [], card: {board: 'default', task_id: 't_rel'}, steps: [], error: null, detail: null, remark: null}}));
+    await page.evaluate(() => Object.assign(window, {draft: {language:'fr',status: 'ready', sha: 'def456', version: '3.60', changelog: '- Brouillon', tries: [], card: {board: 'default', task_id: 't_rel'}, steps: [], error: null, detail: null, remark: null}}));
     await show('cedar'); await page.evaluate(() => { views.atlas.pending = draft; }); await show('atlas');
     await click('Pas encore'); await say('Qu’est-ce qui manque ?');
     assert((await block.getByRole('textbox').boundingBox()).height >= 120);
     await click('Retour'); await click('Pas encore');
     assert(await block.getByRole('button', {name: 'Envoyer à l’agent'}).isDisabled());
-    await block.getByRole('textbox').fill('Le bouton micro manque'); await shot('not-yet');
+    await block.getByRole('textbox').fill('Le bouton micro manque');
+    await english.click(); await page.waitForFunction(() => document.querySelector('#language-atlas + .release-seg')?.getAttribute('aria-busy') === 'false');
+    assert.equal(await block.getByRole('textbox').inputValue(), 'Le bouton micro manque'); await say('Qu’est-ce qui manque ?');
+    assert.deepEqual(await posted(), [{action:'language',body:{language:'en'}}]); await shot('not-yet');
     await click('Envoyer à l’agent'); await say('Ta remarque');
     assert.deepEqual(await posted(), [{action: 'revise', body: {sha: 'def456', remark: 'Le bouton micro manque'}}]);
     // The agent's new draft arrives with the next overview.

@@ -99,7 +99,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
       await status.locator(':scope > button').click();
       const more = sheet.getByRole('button',{name:'More actions'}); await more.click();
       assert(await more.locator('..').locator('.menu-list').evaluate(e => { const r=e.getBoundingClientRect(), s=e.closest('.card-sheet').getBoundingClientRect(); return r.left >= s.left && r.right <= s.right; }), 'more menu opens inside the sheet');
-      await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
+      await p.keyboard.press('Escape'); assert.equal(await more.locator('..').locator('.menu-list').count(), 0, 'Escape closes the menu first'); assert.equal(await p.locator('.card-sheet').count(), 1); await p.keyboard.press('Escape'); await p.locator('.card-sheet').waitFor({state:'detached'});
       await p.locator('.house-size').click(); await p.locator('.house-dialog .shop-name.free').first().waitFor(); await p.keyboard.press('Escape');
       assert.deepEqual(p.errors, []); await p.close();
       const f = await open(width, 'view=Workshop&noSize'); await f.getByText('This view could not load: Line is shown instead.').waitFor();

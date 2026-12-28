@@ -454,9 +454,10 @@ MESSAGES['en'].update({
     'release_changed': 'The milestone changed; refresh the page.',
     'release_remark_empty': 'Say what is missing.',
     'release_card_title': 'Draft the milestone for {name}',
+    'release_language_en': 'English', 'release_language_fr': 'French',
     'release_card_body': '''**Next action:** read `git -C "{folder}" log {range}`.
 
-**Outcome:** a changelog and a list of things to try, written for testers in English: short plain lines on what changes for them. No commit ids, no jargon.
+**Outcome:** a changelog written for testers in {log_language}, and a list of things to try in English: short plain lines on what changes for them. No commit ids, no jargon.
 
 **Steps:**
 1. Commit {sha} must have `release.test` in pilotage.json. If it does not, add it, merge it into {branch} and pass `--commit`.
@@ -521,9 +522,10 @@ MESSAGES['fr'].update({
     'release_changed': 'Le jalon a changé ; actualise la page.',
     'release_remark_empty': 'Dis ce qui manque.',
     'release_card_title': 'Rédiger le jalon de {name}',
+    'release_language_en': 'anglais', 'release_language_fr': 'français',
     'release_card_body': '''**Next action:** lire `git -C "{folder}" log {range}`.
 
-**Outcome:** un changelog et une liste de choses à essayer, écrits en français pour les testeurs : des lignes courtes et simples sur ce qui change pour eux. Ni identifiant de commit, ni jargon.
+**Outcome:** un changelog écrit en {log_language} pour les testeurs, et une liste de choses à essayer en français : des lignes courtes et simples sur ce qui change pour eux. Ni identifiant de commit, ni jargon.
 
 **Steps:**
 1. Le commit {sha} doit avoir `release.test` dans pilotage.json. Sinon, l’ajouter, le fusionner dans {branch} et passer `--commit`.
