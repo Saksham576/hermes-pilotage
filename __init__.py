@@ -89,33 +89,33 @@ def _refusal(exc):
     return CliResult(text + (f'\n{exc.detail}' if exc.detail else ''), 1)
 
 
-@plugin.cli_command('pilotage stage', arguments=(CliArgument('slug'),))
+@plugin.cli_command('pilotage stage', arguments=(CliArgument('slug'), CliArgument('--deliverable')))
 def release_stage(ctx, args):
     try:
-        return _release().read(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'])['stage']
+        return _release().read(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'], args.get('deliverable'))['stage']
     except (OSError, ValueError) as exc:
         return _refusal(exc)
 
 
-@plugin.cli_command('pilotage preview', arguments=(CliArgument('slug'), CliArgument('--commit'), CliArgument('--folder')))
+@plugin.cli_command('pilotage preview', arguments=(CliArgument('slug'), CliArgument('--commit'), CliArgument('--folder'), CliArgument('--deliverable')))
 def release_preview(ctx, args):
     try:
         version, url = _release().preview(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'],
-                                          args.get('folder'), args.get('commit'))
+                                          args.get('folder'), args.get('commit'), args.get('deliverable'))
         return f'Preview online: {version} {url}'
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return _refusal(exc)
 
 
 @plugin.cli_command('pilotage draft', arguments=(CliArgument('slug'), CliArgument('--changelog-file'),
-    CliArgument('--try', repeat=True), CliArgument('--commit'), CliArgument('--release-version')))
+    CliArgument('--try', repeat=True), CliArgument('--commit'), CliArgument('--release-version'), CliArgument('--deliverable')))
 def release_draft(ctx, args):
     try:
         if not args.get('changelog_file'):
             raise ValueError('--changelog-file is required')
         changelog = Path(args['changelog_file']).read_text(encoding='utf-8')
         state = _release().draft(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'], changelog,
-                                 args.get('try') or (), args.get('commit'), args.get('release_version'))
+                                 args.get('try') or (), args.get('commit'), args.get('release_version'), args.get('deliverable'))
         return f"Draft ready: {state['pending']['version']}"
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         return _refusal(exc)

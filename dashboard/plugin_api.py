@@ -888,8 +888,8 @@ def notes_language(state):
     return state.get('language') or config()['language']
 
 
-def release_view(slug, folder):
-    state = pilotage_release.read(release_dir(), slug)
+def release_view(slug, folder, deliverable=None):
+    state = pilotage_release.read(release_dir(), slug, deliverable)
     if state['stage'] != 'testers':
         return {'stage': 'building'}
     pending, history, last = state.get('pending'), state['history'], state.get('last') or {}
@@ -912,28 +912,28 @@ def release_view(slug, folder):
     site = state.get('site')
     view['site'] = {**site, 'current': history[-1]['version'] if history else None, 'online': None, 'drift': False} if site is not None else None
     try:
-        branch, sha, stable = pilotage_release.fetch(folder, online=not busy)
+        branch, sha, stable = pilotage_release.fetch(folder, online=not busy, deliverable=deliverable)
         base = pilotage_release.released(state, stable)
-        view.update(branch=branch, main=pilotage_release.version_at(folder, sha) or sha[:7],
+        view.update(branch=branch, main=pilotage_release.version_at(folder, sha, deliverable) or sha[:7],
                     news=not base or pilotage_release.tree(folder, sha) != pilotage_release.tree(folder, base))
         if stable or (history and stable == state.get('stable_commit')):
             view['stable'] = (history[-1]['version'] if history and stable == state.get('stable_commit')
-                              else pilotage_release.version_at(folder, stable) or stable[:7])
+                              else pilotage_release.version_at(folder, stable, deliverable) or stable[:7])
         if pending and pending['status'] == 'ready' and not busy:
-            view['pending']['targets'] = pilotage_release.targets(folder, state, stable)
+            view['pending']['targets'] = pilotage_release.targets(folder, state, stable, deliverable)
         if site is not None and not busy:
             online = pilotage_release.online(site['url'], folder)
             view['site']['drift'] = online != (history[-1]['sha'] if history else None)
             if online:
                 entries = history + ([pending] if pending else [])
                 label = next((entry['version'] for entry in reversed(entries) if entry.get('sha') == online), None)
-                view['site']['online'] = label or pilotage_release.version_at(folder, online) or online[:7]
+                view['site']['online'] = label or pilotage_release.version_at(folder, online, deliverable) or online[:7]
     except (pilotage_release.ReleaseError, OSError, ValueError, subprocess.SubprocessError) as exc:
         view['error'] = pilotage_release.message(getattr(exc, 'key', 'unreachable'), config()['language'], **getattr(exc, 'params', {}))
     return view
 
 
-def release_card(p, state, sha, branch, stable, number, remark=None):
+def release_card(p, state, sha, branch, stable, number, remark=None, deliverable=None):
     """The card asking an agent to write the milestone; `number` grows with every card of the project."""
     folder, home = primary_folder(p), Path(get_hermes_home())
     profile = home.name if home.parent.name == 'profiles' else 'default'
@@ -949,13 +949,15 @@ def release_card(p, state, sha, branch, stable, number, remark=None):
         quote = lambda text: '\n'.join('> ' + s for s in text.splitlines())
         parts.append(_tr('release_card_revise', owner=config()['owner']['name'], remark=quote(remark),
                          changelog=quote(state['pending']['changelog']), branch=branch))
+    if deliverable is not None:
+        parts.append('Deliverable: `' + deliverable + '`. Add `--deliverable ' + deliverable + '` to the draft command.')
     board, assignee = project_board(p), config()['requests']['assignee']
     worktree = workspace_path(p, 'milestone')  # the agent may have to commit: a Git card, like any project card
     with kbc.connect_closing(board=board) as conn:
         tid = kb.create_task(conn, title=_tr('release_card_title', name=p.name), body='\n\n'.join(parts), assignee=assignee,
                              triage=not assignee, created_by=config()['owner']['name'],
                              workspace_kind='worktree' if worktree else None, workspace_path=worktree,
-                             board=board, project_id=p.id, idempotency_key=f'pilotage-release:{p.slug}:{sha}:{number}')
+                             board=board, project_id=p.id, idempotency_key=f'pilotage-release:{p.slug}:{deliverable + ":" if deliverable else ""}{sha}:{number}')
     return {'board': board, 'task_id': tid}
 
 
@@ -985,119 +987,140 @@ class ReleaseBack(BaseModel):
     again: bool = False
 
 
+@router.get('/projects/{slug}/release/deliverables')
+def release_deliverables(slug: str):
+    folder = primary_folder(project_ro(slug))
+    try:
+        _, sha, _ = pilotage_release.fetch(folder)
+        entries = pilotage_release.release_config(folder, sha).get('deliverables', {})
+        if not isinstance(entries, dict):
+            raise ValueError('invalid deliverables')
+        for name, value in entries.items():
+            pilotage_release.scope('', name)
+            if not isinstance(value, dict):
+                raise ValueError('invalid deliverable')
+        return {'deliverables': list(entries)}
+    except (pilotage_release.ReleaseError, OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
 @router.get('/projects/{slug}/release')
-def release_read(slug: str):
-    return release_view(slug, primary_folder(project_ro(slug)))
+def release_read(slug: str, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
+    return release_view(slug, primary_folder(project_ro(slug)), deliverable)
 
 
 @router.post('/projects/{slug}/release/stage')
-def release_stage(slug: str, b: ReleaseStage):
+def release_stage(slug: str, b: ReleaseStage, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
     folder = primary_folder(project_ro(slug))
     try:
-        pilotage_release.set_stage(release_dir(), slug, b.stage, folder, b.restore)
+        pilotage_release.set_stage(release_dir(), slug, b.stage, folder, b.restore, deliverable)
     except pilotage_release.ReleaseError as exc:
         raise release_refused(exc)
-    return release_view(slug, folder)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return release_view(slug, folder, deliverable)
 
 
 @router.post('/projects/{slug}/release/language')
-def release_language(slug: str, b: ReleaseLanguage):
+def release_language(slug: str, b: ReleaseLanguage, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
     folder = primary_folder(project_ro(slug))
-    pilotage_release.update(release_dir(), slug, lambda s: s.update(language=b.language))
-    return release_view(slug, folder)
+    pilotage_release.update(release_dir(), slug, lambda s: s.update(language=b.language), deliverable)
+    return release_view(slug, folder, deliverable)
 
 
 @router.post('/projects/{slug}/release/prepare')
-def release_prepare(slug: str):
+def release_prepare(slug: str, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
     p = project_ro(slug)
     folder, directory = primary_folder(p), release_dir()
-    state = pilotage_release.read(directory, slug)
+    state = pilotage_release.read(directory, slug, deliverable)
     if state['stage'] != 'testers':
         raise HTTPException(409, _tr('release_building'))
     if not state.get('pending'):
         try:
-            with pilotage_release.project_lock(directory, slug):
-                state = pilotage_release.read(directory, slug)
+            with pilotage_release.project_lock(directory, slug, deliverable):
+                state = pilotage_release.read(directory, slug, deliverable)
                 if state['stage'] == 'testers' and not state.get('pending'):
-                    branch, sha, stable = pilotage_release.fetch(folder)
+                    branch, sha, stable = pilotage_release.fetch(folder, deliverable=deliverable)
                     base = pilotage_release.released(state, stable)
                     if base and pilotage_release.tree(folder, sha) == pilotage_release.tree(folder, base):
                         raise HTTPException(409, _tr('release_nothing_new'))
                     number = state.get('round', 0) + 1
-                    pending = {'status': 'drafting', 'sha': sha, 'version': pilotage_release.version_at(folder, sha),
+                    pending = {'status': 'drafting', 'sha': sha, 'version': pilotage_release.version_at(folder, sha, deliverable),
                                'changelog': '', 'tries': [], 'remark': None, 'language': notes_language(state),
-                               'card': release_card(p, state, sha, branch, stable, number)}
-                    pilotage_release.update(directory, slug, lambda s: s.update(folder=folder, round=number, pending=pending))
+                               'card': release_card(p, state, sha, branch, stable, number, deliverable=deliverable)}
+                    pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, lambda s: s.update(folder=folder, round=number, pending=pending))
         except pilotage_release.ReleaseError as exc:
             raise release_refused(exc)
-    return release_view(slug, folder)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+    return release_view(slug, folder, deliverable)
 
 
 @router.post('/projects/{slug}/release/revise')
-def release_revise(slug: str, b: ReleaseRevise):
+def release_revise(slug: str, b: ReleaseRevise, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
     remark = b.remark.strip()
     if not remark:
         raise HTTPException(400, _tr('release_remark_empty'))
     p = project_ro(slug)
     folder, directory = primary_folder(p), release_dir()
     try:
-        with pilotage_release.project_lock(directory, slug):
-            state = pilotage_release.read(directory, slug)
+        with pilotage_release.project_lock(directory, slug, deliverable):
+            state = pilotage_release.read(directory, slug, deliverable)
             pending = state.get('pending')
             if state['stage'] != 'testers' or not pending or pending['sha'] != b.sha:
                 raise HTTPException(409, _tr('release_changed'))
-            branch, _, stable = pilotage_release.fetch(folder)
+            branch, _, stable = pilotage_release.fetch(folder, deliverable=deliverable)
             number = state.get('round', 0) + 1
-            card = release_card(p, state, pending['sha'], branch, stable, number, remark)
+            card = release_card(p, state, pending['sha'], branch, stable, number, remark, deliverable)
             def change(s):
                 s.update(folder=folder, round=number)
                 s['pending'].update(status='drafting', remark=remark, card=card, language=notes_language(state), steps={}, error=None, error_args={}, detail=None)
-            pilotage_release.update(directory, slug, change)
+            pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, change)
     except pilotage_release.ReleaseError as exc:
         raise release_refused(exc)
-    return release_view(slug, folder)
+    return release_view(slug, folder, deliverable)
 
 
 @router.post('/projects/{slug}/release/cancel')
-def release_cancel(slug: str):
+def release_cancel(slug: str, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
     folder, directory = primary_folder(project_ro(slug)), release_dir()
     try:
-        with pilotage_release.project_lock(directory, slug):
-            card = (pilotage_release.read(directory, slug).get('pending') or {}).get('card')
+        with pilotage_release.project_lock(directory, slug, deliverable):
+            card = (pilotage_release.read(directory, slug, deliverable).get('pending') or {}).get('card')
             if card and card['board'] in {x['slug'] for x in kb.list_boards(include_archived=False)}:
                 with kbc.connect_closing(board=card['board']) as conn:
                     task = kb.get_task(conn, card['task_id'])
                     if task and task.status != 'running':
                         kb.archive_task(conn, task.id)
-            pilotage_release.update(directory, slug, lambda s: s.update(pending=None))
+            pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, lambda s: s.update(pending=None))
     except pilotage_release.ReleaseError as exc:
         raise release_refused(exc)
-    return release_view(slug, folder)
+    return release_view(slug, folder, deliverable)
 
 
 @router.post('/projects/{slug}/release/publish')
-def release_publish(slug: str, b: ReleasePublish):
+def release_publish(slug: str, b: ReleasePublish, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
     folder, directory = primary_folder(project_ro(slug)), release_dir()
     if not b.changelog.strip():
         raise HTTPException(400, _tr('release_empty_changelog'))
     with _release_start:
-        held = pilotage_release.project_lock(directory, slug)
+        held = pilotage_release.project_lock(directory, slug, deliverable)
         try:
             held.__enter__()
         except pilotage_release.ReleaseError as exc:
-            if (pilotage_release.read(directory, slug).get('pending') or {}).get('status') == 'publishing':
-                return release_view(slug, folder)
+            if (pilotage_release.read(directory, slug, deliverable).get('pending') or {}).get('status') == 'publishing':
+                return release_view(slug, folder, deliverable)
             raise release_refused(exc)
 
         def run():
             try:
-                pilotage_release.publish(directory, slug)
+                pilotage_release.publish(directory, slug, deliverable)
             finally:
                 held.__exit__(None, None, None)
 
         started = False
         try:
-            state = pilotage_release.read(directory, slug)
+            state = pilotage_release.read(directory, slug, deliverable)
             pending = state.get('pending')
             # Under our lock a « publishing » left on disk belongs to a dead run.
             if state['stage'] != 'testers' or not pending or pending['sha'] != b.sha or pending['status'] == 'drafting':
@@ -1106,8 +1129,8 @@ def release_publish(slug: str, b: ReleasePublish):
             target = None
             if b.target_sha is not None or b.target_version is not None:
                 try:
-                    _, _, stable = pilotage_release.fetch(folder)
-                    target = next((t for t in pilotage_release.targets(folder, state, stable)
+                    _, _, stable = pilotage_release.fetch(folder, deliverable=deliverable)
+                    target = next((t for t in pilotage_release.targets(folder, state, stable, deliverable)
                                    if t['sha'] == b.target_sha and t['version'] == b.target_version), None)
                 except (pilotage_release.ReleaseError, OSError, ValueError, subprocess.SubprocessError):
                     raise HTTPException(409, _tr('release_changed')) from None
@@ -1120,48 +1143,48 @@ def release_publish(slug: str, b: ReleasePublish):
                     s['pending'].update(sha=target['sha'], version=target['version'], tries=[], existing_tag=True)
                 s['pending'].update(changelog=b.changelog, status='publishing', steps={}, error=None, error_args={}, detail=None)
 
-            pilotage_release.update(directory, slug, start)
+            pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, start)
             Thread(target=run, daemon=True).start()
             started = True
         finally:
             if not started:
                 held.__exit__(None, None, None)
-    return release_view(slug, folder)
+    return release_view(slug, folder, deliverable)
 
 
 @router.post('/projects/{slug}/release/back')
-def release_back(slug: str, b: ReleaseBack):
+def release_back(slug: str, b: ReleaseBack, deliverable: str | None = Query(default=None, pattern=r'^[a-z0-9][a-z0-9_-]{0,63}$')):
     folder, directory = primary_folder(project_ro(slug)), release_dir()
-    state = pilotage_release.read(directory, slug)
+    state = pilotage_release.read(directory, slug, deliverable)
     if state.get('site') is None:
         try:
-            pilotage_release.back(directory, slug, b.version, b.again)
+            pilotage_release.back(directory, slug, b.version, b.again, deliverable=deliverable)
         except pilotage_release.ReleaseError as exc:
             raise release_refused(exc)
-        return release_view(slug, folder)
+        return release_view(slug, folder, deliverable)
     with _release_start:
-        held = pilotage_release.project_lock(directory, slug)
+        held = pilotage_release.project_lock(directory, slug, deliverable)
         try:
             held.__enter__()
         except pilotage_release.ReleaseError as exc:
-            if pilotage_release.read(directory, slug).get('returning'):
-                return release_view(slug, folder)
+            if pilotage_release.read(directory, slug, deliverable).get('returning'):
+                return release_view(slug, folder, deliverable)
             raise release_refused(exc)
         started = False
         try:
-            state = pilotage_release.read(directory, slug)
+            state = pilotage_release.read(directory, slug, deliverable)
             history = state['history']
             if state['stage'] != 'testers':
                 raise release_refused(pilotage_release.ReleaseError('building'))
             if len(history) < (1 if b.again else 2) or history[-1 if b.again else -2]['version'] != b.version:
-                return release_view(slug, folder)
+                return release_view(slug, folder, deliverable)
             target = history[-1 if b.again else -2]
-            pilotage_release.update(directory, slug, lambda s: s.update(returning={'version': b.version, 'sha': target['sha'], 'again': b.again, 'steps': {}}))
+            pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, lambda s: s.update(returning={'version': b.version, 'sha': target['sha'], 'again': b.again, 'steps': {}}))
             def run():
                 try:
-                    pilotage_release.back(directory, slug, b.version, b.again, locked=True)
+                    pilotage_release.back(directory, slug, b.version, b.again, locked=True, deliverable=deliverable)
                 except (OSError, ValueError) as exc:
-                    pilotage_release.update(directory, slug, lambda s: s.update(returning=None, last={'kind': 'back_failed', 'to': b.version,
+                    pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, lambda s: s.update(returning=None, last={'kind': 'back_failed', 'to': b.version,
                         'error': getattr(exc, 'key', 'unreachable'), 'error_args': getattr(exc, 'params', {}), 'detail': getattr(exc, 'detail', str(exc))}))
                 finally:
                     held.__exit__(None, None, None)
@@ -1170,7 +1193,7 @@ def release_back(slug: str, b: ReleaseBack):
         finally:
             if not started:
                 held.__exit__(None, None, None)
-    return release_view(slug, folder)
+    return release_view(slug, folder, deliverable)
 
 
 class NewCard(BaseModel):

@@ -168,6 +168,23 @@ A project that publishes [milestones](features.md#milestones) names its test com
 
 Pilotage runs it through the shell (`cmd.exe` on Windows) in a fresh clone of the published commit, so it must install what it needs. It fails on a non-zero exit or after 30 minutes. It does not receive `HERMES_*`, `PILOTAGE_*` or variables whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIAL`, and gets a temporary `HERMES_HOME`. The last 20 lines of its output are shown on the page when it fails.
 
+### Independent deliverables
+
+One repository can declare named deliverables in the committed root `pilotage.json`:
+
+```json
+{"release": {"deliverables": {
+  "web": {"test": "npm test", "version_file": "web/VERSION"},
+  "desktop": {"test": "npm run test:desktop", "version_file": "desktop/VERSION"}
+}}}
+```
+
+Names are lowercase ASCII letters, digits, `_` or `-`, beginning with a letter or digit, up to 64 characters. Each block has its own required `test` and optional `site` with the same fields and safeguards as below. Commands run at the repository root. Optional `version_file` reads a plain version from a path such as `web/VERSION` (only letters, digits, `_` and `-` in directory components); without it, the existing root version detection and `--release-version` rules apply. Each selected commit must contain the selected deliverable's configuration. A deliverable's site commands and addresses must actually target its own deployment and databases: Pilotage cannot inspect shell commands to enforce isolation.
+
+Named state, history, locks and pending drafts are separate; refs are `refs/heads/pilotage/<name>/stable` and `refs/tags/pilotage/<name>/v<version>`. Rollback advances only that named stable ref, but each ref contains the **entire repository tree** at its selected commit: it does not merge or preserve newer files from another deliverable. Deployment commands must select only their own artifacts and resources. A site deployment happens before the stable ref update; if that update fails, the deployed site may already have changed and needs attention. Existing unselected releases retain their original state, `stable` branch and `v<version>` tags; no migration is automatic. Renaming a deliverable starts a separate history and leaves old refs and state intact. Namespaced Git refs are shared by all projects pointing at the same origin; do not configure the same name for unrelated projects using that origin.
+
+API: `GET /projects/{slug}/release/deliverables` returns `{"deliverables": ["web", "desktop"]}` from the default branch. For the existing `GET /projects/{slug}/release` and all `POST /projects/{slug}/release/{stage,language,prepare,revise,cancel,publish,back}` endpoints, pass the optional query parameter `deliverable=web`; response and request bodies otherwise remain unchanged. Omitting it selects the legacy release. CLI: add `--deliverable web` to `hermes pilotage stage`, `preview` or `draft`.
+
 ### Sites
 
 A project whose site has testers adds `site` to the same block ([how it works](features.md#sites)):

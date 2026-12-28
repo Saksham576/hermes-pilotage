@@ -119,6 +119,93 @@ def test_publish_tags_moves_stable_and_records_history(project):
     assert result['last'] == {'kind': 'published'}
 
 
+def test_named_deliverables_publish_and_rollback_independently(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0'}, 'desktop': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    for name in ('web', 'desktop'):
+        release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable=name)
+        release.draft(project.state, 'example', 'First', commit=first, deliverable=name)
+        with release.project_lock(project.state, 'example', deliverable=name):
+            assert release.publish(project.state, 'example', deliverable=name)['pending'] is None
+    second = project.commit('2.0.0')
+    release.draft(project.state, 'example', 'Second', commit=second, deliverable='web')
+    with release.project_lock(project.state, 'example', deliverable='web'):
+        assert release.publish(project.state, 'example', deliverable='web')['pending'] is None
+    desktop_before = release.read(project.state, 'example', deliverable='desktop')
+    release.back(project.state, 'example', '1.0.0', deliverable='web')
+    assert release.read(project.state, 'example', deliverable='desktop') == desktop_before
+    assert project.ref('refs/heads/pilotage/desktop/stable') == first
+    assert project.tree('refs/heads/pilotage/web/stable') == project.tree(first)
+    assert project.ref('refs/tags/pilotage/desktop/v1.0.0^{}') == first
+    assert project.ref('refs/tags/pilotage/web/v1.0.0^{}') == first
+    assert project.stable() is None and project.tag('1.0.0') is None
+
+
+def test_named_back_refuses_deleted_remote_stable(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    for sha in (first, project.commit('2.0.0')):
+        release.draft(project.state, 'example', 'Notes', commit=sha, deliverable='web')
+        with release.project_lock(project.state, 'example', 'web'):
+            assert release.publish(project.state, 'example', 'web')['pending'] is None
+    release.fetch(project.repo, deliverable='web')
+    run(project.origin, 'update-ref', '-d', 'refs/heads/pilotage/web/stable')
+    refused(lambda: release.back(project.state, 'example', '1.0.0', deliverable='web'), 'outside')
+    assert project.ref('refs/heads/pilotage/web/stable') is None
+    assert len(release.read(project.state, 'example', 'web')['history']) == 2
+
+
+def test_named_back_refuses_stable_deleted_after_fetch(project, monkeypatch):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    for sha in (first, project.commit('2.0.0')):
+        release.draft(project.state, 'example', 'Notes', commit=sha, deliverable='web')
+        with release.project_lock(project.state, 'example', 'web'):
+            assert release.publish(project.state, 'example', 'web')['pending'] is None
+    clone = release._clone
+    def delete_after_fetch(folder, directory):
+        result = clone(folder, directory)
+        run(project.origin, 'update-ref', '-d', 'refs/heads/pilotage/web/stable')
+        return result
+    monkeypatch.setattr(release, '_clone', delete_after_fetch)
+    refused(lambda: release.back(project.state, 'example', '1.0.0', deliverable='web'), 'stable')
+    assert project.ref('refs/heads/pilotage/web/stable') is None
+    assert len(release.read(project.state, 'example', 'web')['history']) == 2
+
+
+def test_named_targets_skip_tags_from_before_deliverable_existed(project):
+    first = project.commit('1.0.0')
+    run(project.repo, 'tag', 'pilotage/web/v1.0.0', first)
+    run(project.repo, 'push', 'origin', 'refs/tags/pilotage/web/v1.0.0')
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    second = project.commit('2.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    state = release.draft(project.state, 'example', 'Notes', commit=second, deliverable='web')
+    _, _, stable = release.fetch(project.repo, deliverable='web')
+    assert release.targets(project.repo, state, stable, 'web') == []
+
+
+def test_named_publish_refuses_deleted_stable_after_draft(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    release.draft(project.state, 'example', 'Notes', commit=first, deliverable='web')
+    with release.project_lock(project.state, 'example', 'web'):
+        assert release.publish(project.state, 'example', 'web')['pending'] is None
+    second = project.commit('2.0.0')
+    release.draft(project.state, 'example', 'Notes', commit=second, deliverable='web')
+    run(project.origin, 'update-ref', '-d', 'refs/heads/pilotage/web/stable')
+    with release.project_lock(project.state, 'example', 'web'):
+        pending = release.publish(project.state, 'example', 'web')['pending']
+    assert pending['error'] == 'outside'
+    assert project.ref('refs/heads/pilotage/web/stable') is None
+    assert project.ref('refs/tags/pilotage/web/v2.0.0') is None
+    refused(lambda: release.draft(project.state, 'example', 'Notes', commit=second, deliverable='web'), 'outside')
+
+
 def test_failing_tests_leave_stable_and_tags_then_retry_succeeds(tmp_path):
     marker = tmp_path / 'broken'
     project = Project(tmp_path, python(f'import os,sys; print(1234); sys.exit(os.path.exists({str(marker)!r}))'))
@@ -400,6 +487,84 @@ def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
     assert api.view() == {'stage': 'building'}
     api.post('prepare', status=409)
     assert api.client.get('/overview').json()['releases'] == {}
+
+
+def test_api_named_deliverables_and_cli_draft(api, tmp_path):
+    (api.project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0'}, 'desktop': {'test': 'exit 0'}}}}))
+    sha = api.project.commit('1.0.0')
+    url = '/projects/example/release'
+    assert api.client.get(url + '/deliverables').json() == {'deliverables': ['web', 'desktop']}
+    assert api.client.post(url + '/stage', params={'deliverable': 'missing'}, json={'stage': 'testers'}).status_code == 422
+    for name in ('web', 'desktop'):
+        response = api.client.post(url + '/stage', params={'deliverable': name}, json={'stage': 'testers'})
+        assert response.status_code == 200, response.text
+    ctx = SimpleNamespace(services=SimpleNamespace(profile_home=Path(os.environ['HERMES_HOME'])))
+    notes = tmp_path / 'notes'
+    notes.write_text('First')
+    args = {'slug': 'example', 'deliverable': 'web', 'changelog_file': str(notes), 'commit': sha}
+    assert load_cli().release_draft(ctx, args) == 'Draft ready: 1.0.0'
+    assert api.client.get(url, params={'deliverable': 'web'}).json()['pending']['version'] == '1.0.0'
+    assert api.client.get(url, params={'deliverable': 'desktop'}).json()['pending'] is None
+    assert api.client.get(url, params={'deliverable': '../web'}).status_code == 422
+
+
+def test_api_named_publication_and_back_do_not_change_other_deliverable(api):
+    (api.project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0'}, 'desktop': {'test': 'exit 0'}}}}))
+    first = api.project.commit('1.0.0')
+    url = '/projects/example/release'
+    def post(name, action, body):
+        response = api.client.post(f'{url}/{action}', params={'deliverable': name}, json=body)
+        assert response.status_code == 200, response.text
+        return response.json()
+    def publish(name, sha):
+        release.draft(api.project.state, 'example', 'Notes', commit=sha, deliverable=name)
+        post(name, 'publish', {'sha': sha, 'changelog': 'Notes'})
+        for _ in range(100):
+            state = api.client.get(url, params={'deliverable': name}).json()
+            if state['pending'] is None:
+                return state
+            assert state['pending']['status'] != 'failed', state
+            time.sleep(.1)
+        pytest.fail('publication did not finish')
+    for name in ('web', 'desktop'):
+        post(name, 'stage', {'stage': 'testers'})
+        publish(name, first)
+    second = api.project.commit('2.0.0')
+    publish('web', second)
+    desktop = api.client.get(url, params={'deliverable': 'desktop'}).json()
+    assert post('web', 'back', {'version': '1.0.0'})['stable'] == '1.0.0'
+    assert api.client.get(url, params={'deliverable': 'desktop'}).json() == desktop
+    assert api.project.ref('refs/heads/pilotage/desktop/stable') == first
+
+
+def test_named_versions_use_independent_version_files(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0', 'version_file': 'web/VERSION'},
+        'desktop': {'test': 'exit 0', 'version_file': 'desktop/VERSION'}}}}))
+    for name, version in (('web', '1.0.0'), ('desktop', '3.0.0')):
+        (project.repo / name).mkdir()
+        (project.repo / name / 'VERSION').write_text(version)
+    sha = project.commit()
+    for name, version in (('web', '1.0.0'), ('desktop', '3.0.0')):
+        release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable=name)
+        assert release.draft(project.state, 'example', 'First', commit=sha, deliverable=name)['pending']['version'] == version
+        with release.project_lock(project.state, 'example', deliverable=name):
+            assert release.publish(project.state, 'example', deliverable=name)['pending'] is None
+        assert project.ref(f'refs/tags/pilotage/{name}/v{version}^{{}}') == sha
+
+
+def test_api_prepare_invalid_named_version_file_returns_error(api):
+    (api.project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0', 'version_file': '../VERSION'}}}}))
+    api.project.commit('1.0.0')
+    url = '/projects/example/release'
+    assert api.client.post(url + '/stage', params={'deliverable': 'web'}, json={'stage': 'testers'}).status_code == 200
+    response = api.client.post(url + '/prepare', params={'deliverable': 'web'}, json={})
+    assert response.status_code == 422
+    assert 'version_file' in response.text
+    assert not cards()
 
 
 def test_api_prepare_draft_revise_cancel(api):

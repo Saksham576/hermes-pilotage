@@ -1,7 +1,7 @@
 // The milestone screen on the whole page with real React in Chromium, the release API mocked.
 // REACT_ESM_DIR holds react.js and react-dom.js as ES modules (theme.js there paints the host theme);
 // NODE_PATH or PW_MODULE expose Playwright; RELEASE_SCREENSHOT_DIR saves the states.
-const fs = require('fs'), path = require('path'), assert = require('assert');
+const fs = require('fs'), path = require('path'), assert = require('assert'), os = require('os'), {spawnSync} = require('child_process');
 const {chromium} = require(process.env.PW_MODULE || 'playwright');
 const react = process.env.REACT_ESM_DIR, shots = process.env.RELEASE_SCREENSHOT_DIR;
 const source = fs.readFileSync(path.join(__dirname, '../desktop/plugin.js'), 'utf8') + '\nexport {Body};';
@@ -30,6 +30,18 @@ const rest = async (url, opts={}) => {
   if (!match) return new Promise(()=>{});
   const [, slug, action] = match;
   if (!route.includes('/release')) return {objective:{target:'10 personnes l’utilisent chaque semaine'}};
+  if (action === 'deliverables') { if (window.failDiscovery && slug === 'atlas') throw Error('409: discovery failed'); return {deliverables: slug === 'atlas' && window.multi ? (window.items || ['web','site']) : []}; }
+  if (slug === 'atlas' && window.multi) {
+    const id = new URL(url, 'http://pilotage.test').searchParams.get('deliverable');
+    if (!id || !multi[id]) throw Error('missing deliverable');
+    const v = multi[id];
+    if (opts.method !== 'POST') { if (window.holdNamedRead === id) await new Promise(r => window.releaseNamedRead = r); return structuredClone(v); }
+    posts.push({action,body:opts.body,deliverable:id});
+    if (window.holdNamedStage === id && action === 'stage') { await new Promise(r => window.releaseNamedStage = r); throw Error('409: delayed refusal'); }
+    if (action === 'stage') multi[id] = {...v,stage:opts.body.stage};
+    else multi[id] = after[action](v,opts.body);
+    return structuredClone(multi[id]);
+  }
   if (opts.method !== 'POST') { if (window.holdRead) await new Promise(r => window.releaseRead = r); return structuredClone(views[slug] || {...base,pending:null}); }
   posts.push({action,body:opts.body}); await new Promise(r => setTimeout(r, 250));
   if (window.stageRefusal && action === 'stage') throw Error('409: ' + JSON.stringify({detail:'Éléments manquants :\\n- adresse publique\\n- aperçu'}));
@@ -261,6 +273,72 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await block.locator('.release-back-error summary').click(); await say('Détail brut');
     await set('borealis',{back_error:null,site:{url:'javascript:alert(1)',preview_url:'https://preview.example.com',current:'2.0',online:null,drift:true}});
     await say('L’adresse publique ne répond pas, ou ne dit pas quelle version elle montre.'); assert.equal(await block.getByText('La 2.0 est en ligne').count(),0,'no contradicting title'); assert.equal(await block.getByRole('link',{name:'Site public'}).count(),0); await shot('site-unknown');
+    await show('cedar'); await page.evaluate(() => { window.multi = {
+      web:{...structuredClone(views.atlas),error:null,language:'fr',stage:'testers',pending:{status:'ready',sha:'shared',version:'4.0',changelog:'Notes application',targets:[],tries:[],steps:[]},previous:'3.0',news:true},
+      site:{...structuredClone(views.atlas),error:null,stage:'building',stable:null,pending:null,previous:null,news:true}
+    }; }); await posted(); await show('atlas');
+    const selector = page.getByRole('combobox',{name:'Livrable'});
+    await selector.waitFor(); assert.equal(await selector.inputValue(),'web');
+    assert((await selector.boundingBox()).height >= 44);
+    await say('Atlas 4.0 est prêt à publier');
+    assert(await page.evaluate(() => calls.some(c => c.includes('deliverable=web'))));
+    await area.fill('Application modifiée');
+    await selector.selectOption('site'); await building.waitFor(); assert(await building.isChecked());
+    await withTesters.click(); await say('pas encore de version stable');
+    const stagePost = (await posted()).pop(); assert.equal(stagePost.deliverable,'site');
+    if (width === 1280) {
+      // Replay the UI request through the real router against an isolated project.
+      const requestUrl = await page.evaluate(() => calls.filter(c => c.startsWith('/projects/atlas/release/stage?')).at(-1));
+      const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'release-ui-api-'));
+      const test = `import json, os\nfrom conftest import isolated_hermes_home\nfrom test_release import api, env, git_identity\n\ndef test_ui_request(api):\n    config = {'release': {'deliverables': {'web': {'test': 'exit 0'}, 'site': {'test': 'exit 0'}}}}\n    (api.project.repo / 'pilotage.json').write_text(json.dumps(config))\n    api.project.commit('1.0.0')\n    url = '/projects/example/release'\n    assert api.client.get(url + '/deliverables').json() == {'deliverables': ['web', 'site']}\n    before = api.client.get(url + '?deliverable=web').json()\n    legacy = api.client.get(url).json()\n    response = api.client.post(os.environ['UI_URL'].replace('/atlas/', '/example/'), json=json.loads(os.environ['UI_BODY']))\n    assert response.status_code == 200, response.text\n    assert response.json()['stage'] == 'testers'\n    assert api.client.get(url + '?deliverable=site').json()['stage'] == 'testers'\n    assert api.client.get(url + '?deliverable=web').json() == before\n    assert api.client.get(url).json() == legacy\n`;
+      const testFile = path.join(dir, 'test_ui_api.py'); fs.writeFileSync(testFile, test);
+      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('HERMES_') && !k.startsWith('PILOTAGE_')));
+      Object.assign(env, {HOME:dir, TMPDIR:dir, PYTHONPATH:[path.join(__dirname), process.env.HERMES_AGENT_DIR || path.join(os.homedir(), '.hermes/hermes-agent')].join(path.delimiter), UI_URL:requestUrl, UI_BODY:JSON.stringify(stagePost.body)});
+      const result = spawnSync(process.env.RELEASE_TEST_PYTHON || 'python3', ['-m','pytest','-q',testFile], {env,encoding:'utf8',timeout:120000});
+      assert.equal(result.status, 0, result.stdout + result.stderr + (result.error || ''));
+      console.log('ok real backend UI request');
+    }
+    await selector.selectOption('web'); await say('Atlas 4.0 est prêt à publier');
+    assert.equal(await area.inputValue(),'Application modifiée');
+    await page.evaluate(() => { window.holdNamedStage = 'web'; });
+    await building.click(); await page.waitForFunction(() => window.releaseNamedStage);
+    await selector.selectOption('site'); await say('pas encore de version stable');
+    const callsBefore = await page.evaluate(() => calls.length);
+    await page.evaluate(() => { window.holdNamedStage = null; releaseNamedStage(); });
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(n => calls.slice(n).filter(c => c.includes('deliverable=web')).length, callsBefore), 0, 'old stage failure must not refresh another deliverable');
+    assert.equal(await page.getByText('delayed refusal').count(), 0);
+    await posted(); await page.evaluate(() => { window.holdNamedRead = 'web'; });
+    await selector.selectOption('web'); await page.waitForFunction(() => window.releaseNamedRead);
+    await selector.selectOption('site'); await say('pas encore de version stable');
+    await page.evaluate(() => { window.holdNamedRead = null; releaseNamedRead(); });
+    await page.waitForTimeout(100); assert.equal(await block.getByText('Atlas 4.0 est prêt à publier').count(), 0);
+    await selector.selectOption('web'); await say('Atlas 4.0 est prêt à publier');
+    await english.click(); assert.deepEqual((await posted()).pop(),{action:'language',body:{language:'en'},deliverable:'web'});
+    await click('Pas encore'); await block.getByRole('textbox',{name:'Qu’est-ce qui manque ?'}).fill('À corriger'); await click('Envoyer à l’agent');
+    assert.equal((await posted()).pop().deliverable,'web');
+    await click('Annuler ce jalon'); assert.equal((await posted()).pop().deliverable,'web');
+    await click('Préparer un jalon'); assert.equal((await posted()).pop().deliverable,'web');
+    await click('Annuler ce jalon'); await posted();
+    await selector.selectOption('site'); await block.getByRole('button',{name:'Préparer un jalon'}).waitFor(); await click('Préparer un jalon');
+    assert.equal((await posted()).pop().deliverable,'site');
+    await selector.selectOption('web'); await click('Revenir à la 3.0'); assert.equal((await posted()).pop().deliverable,'web');
+    await page.evaluate(() => { multi.site.pending = {status:'ready',sha:'shared',version:'5.0',changelog:'Notes site',targets:[],tries:[],steps:[]}; });
+    await selector.selectOption('site'); await say('Atlas 5.0 est prêt à publier'); await click('Publier la 5.0 en stable');
+    assert.deepEqual((await posted()).pop(),{action:'publish',body:{sha:'shared',changelog:'Notes site'},deliverable:'site'});
+    const siteReads = () => page.evaluate(() => calls.filter(c => c === '/projects/atlas/release?deliverable=site').length);
+    const beforePoll = await siteReads(); await page.clock.runFor(2100);
+    await page.waitForFunction(n => calls.filter(c => c === '/projects/atlas/release?deliverable=site').length > n, beforePoll);
+    await selector.selectOption('web'); await block.getByRole('button',{name:'Préparer un jalon'}).waitFor();
+    const afterSwitch = await siteReads(); await page.clock.runFor(2100); assert.equal(await siteReads(), afterSwitch, 'old polling stops after selection changes');
+    await show('cedar'); await page.evaluate(() => { window.items = ['web']; multi.web.news = true; }); await show('atlas');
+    await block.getByRole('button',{name:'Préparer un jalon'}).waitFor(); assert.equal(await selector.count(),0);
+    await click('Préparer un jalon'); assert.equal((await posted()).pop().deliverable,'web');
+    await show('cedar'); await page.evaluate(() => { window.failDiscovery = true; }); await show('atlas');
+    await page.getByText('Les versions de ce projet n’ont pas pu être lues.').waitFor();
+    assert.equal(await page.locator('.release-stage').count(), 0, 'discovery errors never fall back to legacy controls');
+    await page.evaluate(() => { window.failDiscovery = false; }); await page.getByRole('button',{name:'Réessayer'}).click();
+    await say('Un agent rédige le jalon.');
     assert.deepEqual(errors, []); await context.close(); console.log('ok release ' + width);
   }} finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

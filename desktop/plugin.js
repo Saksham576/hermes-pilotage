@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.71.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.72.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2904,7 +2904,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relTag:'Version to publish', relTagHelp:'Commit subjects since stable; review and edit these notes before publishing.',
       readTitle:'Could not read', readRetry:'Retry', goalReading:'Reading the objective…', goalReadFailed:'This project’s objective could not be read.', networkReadFailed:'Could not read. Check the connection.', metricsReadFailed:'The figures could not be read.', configReadFailed:'The settings could not be read.', communicationsReadFailed:'The communications count could not be read.',
       siteReady:'{name} {version} is ready to go online', sitePublish:'Put {version} online', sitePublished:'{version} is online', siteReceive:'Your visitors see this version.', siteReverted:'{version} is online again', sitePublishing:'Going online', siteFailed:'Going online failed', siteStill:'{current} is still online.', siteDrift:'{online} is online, while the published version is {current}.', siteUnknown:'The public address is not responding, or does not say which version it shows.', siteAgain:'Put {current} online again', siteReturning:'Going back to {version}', siteBackError:'Going back to {to} failed.', sitePublic:'Public site', sitePreview:'Preview', siteTries:'Try first, on the preview', relStep_deploy:'Site deployed', relStep_online:'Public address verified',
-      relNotes:'Release notes', relNotesPending:'The waiting milestone is not rewritten: this applies to the next draft.',
+      relDeliverable:'Deliverable', relNotes:'Release notes', relNotesPending:'The waiting milestone is not rewritten: this applies to the next draft.',
       relDraftHelp:'The draft will appear here when it is ready. You can cancel it while you wait.', relCopyCard:'Copy the agent’s card number', relReadyHelp:'Review the notes, then publish or send the agent a remark.', relFailedHelp:'After checking the error, retry or send the agent a remark.',
       relTitle:'Milestone', relLoading:'Reading the versions…', relReadFailed:'The versions of this project could not be read.', relStage:'Stage', relBuilding:'Building', relTesters:'With testers', relToTesters:'Nothing is published now: the stable version only moves when you publish a milestone.', relToBuilding:'Those who follow “stable” get nothing new; published versions stay in place.', relClosed:'Pending milestone closed.', relStageLocked:'Publishing: the stage can be changed once it is done.', relReady:'Milestone ready to publish', relNone:'no stable version yet', relPrepare:'Prepare a milestone', relNothing:'Nothing new since the stable version.', relDrafting:'An agent is writing the milestone.', relRemark:'Your remark: {remark}', relCancel:'Cancel this milestone', relReadyTitle:'{name} {version} is ready to publish', relNothingOut:'Nothing ships until you approve it.', relChangelog:'Changelog, editable', relTries:'Try first', relPublish:'Publish {version} to stable', relNotYet:'Not yet', relMissing:'What is missing?', relMissingHelp:'Your answer goes to the project’s agent. Stable does not move.', relSend:'Send to the agent', relReturn:'Back', relPublishing:'Publishing', relStep_tests:'Tests run again on this version', relStep_release:'Tag v{version} and changelog published', relStep_stable:'The stable branch moves forward', relState_done:'done', relState_running:'running', relState_failed:'failed', relState_waiting:'waiting', relFailed:'Publishing failed', relStill:'The stable branch did not move.', relDetail:'Details', relPublished:'{version} is the stable version', relReceive:'Those who chose “stable” get it at their next update.', relLog:'Published changelog', relRevert:'Go back to {version}', relReverted:'{version} is the stable version again', relRevertedHelp:'{from} stays in {branch}. Data saved in between does not change.',
       sheetLatest:'Latest update', sheetNoNews:'No news from the agent yet.', sheetWaiting:'Waiting for your answer', sheetAnswered:'You replied', sheetWorking:'An agent is on it', sheetDone:'Done', sheetReplied:'Your reply, {date}: {body}',
@@ -2951,7 +2951,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relTag:'Version à publier', relTagHelp:'Titres des commits depuis stable : relis et adapte ces notes avant publication.',
       readTitle:'Lecture impossible', readRetry:'Réessayer', goalReading:'Lecture de l’objectif…', goalReadFailed:'L’objectif de ce projet n’a pas pu être lu.', networkReadFailed:'Lecture impossible. Vérifie la connexion.', metricsReadFailed:'Les chiffres n’ont pas pu être lus.', configReadFailed:'Les réglages n’ont pas pu être lus.', communicationsReadFailed:'Le nombre de communications n’a pas pu être lu.',
       siteReady:'{name} {version} est prêt à mettre en ligne', sitePublish:'Mettre la {version} en ligne', sitePublished:'La {version} est en ligne', siteReceive:'Tes visiteurs voient cette version.', siteReverted:'La {version} est de nouveau en ligne', sitePublishing:'Mise en ligne en cours', siteFailed:'La mise en ligne a échoué', siteStill:'La {current} est toujours en ligne.', siteDrift:'La {online} est en ligne, alors que la version publiée est la {current}.', siteUnknown:'L’adresse publique ne répond pas, ou ne dit pas quelle version elle montre.', siteAgain:'Remettre la {current} en ligne', siteReturning:'Retour à la {version} en cours', siteBackError:'Le retour à la {to} a échoué.', sitePublic:'Site public', sitePreview:'Aperçu', siteTries:'À essayer avant, sur l’aperçu', relStep_deploy:'Site mis en ligne', relStep_online:'Adresse publique vérifiée',
-      relNotes:'Notes de version', relNotesPending:'Le jalon en attente n’est pas réécrit : ce choix vaut pour la prochaine rédaction.',
+      relDeliverable:'Livrable', relNotes:'Notes de version', relNotesPending:'Le jalon en attente n’est pas réécrit : ce choix vaut pour la prochaine rédaction.',
       relDraftHelp:'Le brouillon apparaîtra ici quand il sera prêt. Tu peux annuler ce jalon en attendant.', relCopyCard:'Copier le numéro de la carte de l’agent', relReadyHelp:'Relis les notes, puis publie ou envoie une remarque à l’agent.', relFailedHelp:'Après avoir vérifié l’erreur, réessaie ou envoie une remarque à l’agent.',
       relTitle:'Jalon', relLoading:'Lecture des versions…', relReadFailed:'Les versions de ce projet n’ont pas pu être lues.', relStage:'Stade', relBuilding:'En construction', relTesters:'Avec testeurs', relToTesters:'Rien n’est publié maintenant : la version stable ne bouge que quand tu publies un jalon.', relToBuilding:'Ceux qui suivent « stable » ne reçoivent rien de nouveau ; les versions publiées restent en place.', relClosed:'Jalon en attente fermé.', relStageLocked:'Publication en cours : le stade se change quand elle est finie.', relReady:'Jalon prêt à publier', relNone:'pas encore de version stable', relPrepare:'Préparer un jalon', relNothing:'Rien de nouveau depuis la version stable.', relDrafting:'Un agent rédige le jalon.', relRemark:'Ta remarque : {remark}', relCancel:'Annuler ce jalon', relReadyTitle:'{name} {version} est prêt à publier', relNothingOut:'Rien ne sort tant que tu n’as pas validé.', relChangelog:'Changelog, modifiable', relTries:'À essayer avant', relPublish:'Publier la {version} en stable', relNotYet:'Pas encore', relMissing:'Qu’est-ce qui manque ?', relMissingHelp:'Ta réponse part à l’agent du projet. Stable ne bouge pas.', relSend:'Envoyer à l’agent', relReturn:'Retour', relPublishing:'Publication en cours', relStep_tests:'Tests relancés sur cette version', relStep_release:'Tag v{version} et changelog publiés', relStep_stable:'La branche stable avance', relState_done:'fait', relState_running:'en cours', relState_failed:'en échec', relState_waiting:'en attente', relFailed:'La publication a échoué', relStill:'La branche stable n’a pas bougé.', relDetail:'Détail', relPublished:'La {version} est la version stable', relReceive:'Ceux qui ont choisi « stable » la reçoivent à leur prochaine mise à jour.', relLog:'Changelog publié', relRevert:'Revenir à la {version}', relReverted:'La {version} est de nouveau la version stable', relRevertedHelp:'La {from} reste dans {branch}. Les données enregistrées entre-temps ne changent pas.',
       sheetLatest:'Dernier point', sheetNoNews:"Pas encore de nouvelles de l'agent.", sheetWaiting:'En attente de ta réponse', sheetAnswered:'Tu as répondu', sheetWorking:'Un agent y travaille', sheetDone:'Terminé', sheetReplied:'Ta réponse, {date} : {body}',
@@ -2998,7 +2998,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       relTag:'Zu veröffentlichende Version', relTagHelp:'Commit-Titel seit stable: Prüfe und bearbeite diese Hinweise vor der Veröffentlichung.',
       readTitle:'Konnte nicht gelesen werden', readRetry:'Erneut versuchen', goalReading:'Ziel wird gelesen…', goalReadFailed:'Das Ziel dieses Projekts konnte nicht gelesen werden.', networkReadFailed:'Konnte nicht gelesen werden. Prüfe die Verbindung.', metricsReadFailed:'Die Zahlen konnten nicht gelesen werden.', configReadFailed:'Die Einstellungen konnten nicht gelesen werden.', communicationsReadFailed:'Die Anzahl der Kommunikationen konnte nicht gelesen werden.',
       siteReady:'{name} {version} ist bereit für die Online-Stellung', sitePublish:'{version} online stellen', sitePublished:'{version} ist online', siteReceive:'Deine Besucher sehen diese Version.', siteReverted:'{version} ist wieder online', sitePublishing:'Wird online gestellt', siteFailed:'Online-Stellung fehlgeschlagen', siteStill:'{current} ist noch online.', siteDrift:'{online} ist online, während die veröffentlichte Version {current} ist.', siteUnknown:'Die öffentliche Adresse antwortet nicht oder sagt nicht, welche Version sie zeigt.', siteAgain:'{current} wieder online stellen', siteReturning:'Rückkehr zu {version} läuft', siteBackError:'Rückkehr zu {to} fehlgeschlagen.', sitePublic:'Öffentliche Website', sitePreview:'Vorschau', siteTries:'Erst auf der Vorschau ausprobieren', relStep_deploy:'Website bereitgestellt', relStep_online:'Öffentliche Adresse geprüft',
-      relNotes:'Versionshinweise', relNotesPending:'Der wartende Meilenstein wird nicht neu geschrieben: Diese Wahl gilt für den nächsten Entwurf.',
+      relDeliverable:'Produkt', relNotes:'Versionshinweise', relNotesPending:'Der wartende Meilenstein wird nicht neu geschrieben: Diese Wahl gilt für den nächsten Entwurf.',
       relDraftHelp:'Der Entwurf erscheint hier, sobald er fertig ist. Du kannst den Meilenstein währenddessen abbrechen.', relCopyCard:'Kartennummer des Agenten kopieren', relReadyHelp:'Prüfe die Hinweise und veröffentliche oder sende dem Agenten eine Anmerkung.', relFailedHelp:'Prüfe den Fehler und versuche es erneut oder sende dem Agenten eine Anmerkung.',
       relTitle:'Meilenstein', relLoading:'Versionen werden gelesen…', relReadFailed:'Die Versionen dieses Projekts konnten nicht gelesen werden.', relStage:'Phase', relBuilding:'Im Aufbau', relTesters:'Mit Testern', relToTesters:'Jetzt wird nichts veröffentlicht: Die stabile Version bewegt sich nur, wenn du einen Meilenstein veröffentlichst.', relToBuilding:'Wer „stable“ folgt, bekommt nichts Neues; veröffentlichte Versionen bleiben bestehen.', relClosed:'Wartender Meilenstein geschlossen.', relStageLocked:'Veröffentlichung läuft: Die Phase lässt sich erst danach ändern.', relReady:'Meilenstein bereit zur Veröffentlichung', relNone:'noch keine stabile Version', relPrepare:'Meilenstein vorbereiten', relNothing:'Nichts Neues seit der stabilen Version.', relDrafting:'Ein Agent schreibt den Meilenstein.', relRemark:'Deine Anmerkung: {remark}', relCancel:'Diesen Meilenstein abbrechen', relReadyTitle:'{name} {version} ist bereit zur Veröffentlichung', relNothingOut:'Nichts geht raus, solange du nicht freigibst.', relChangelog:'Changelog, bearbeitbar', relTries:'Zuerst ausprobieren', relPublish:'{version} in stable veröffentlichen', relNotYet:'Noch nicht', relMissing:'Was fehlt?', relMissingHelp:'Deine Antwort geht an den Agenten des Projekts. Stable bewegt sich nicht.', relSend:'An den Agenten senden', relReturn:'Zurück', relPublishing:'Wird veröffentlicht', relStep_tests:'Tests laufen erneut auf dieser Version', relStep_release:'Tag v{version} und Changelog veröffentlicht', relStep_stable:'Der Branch stable läuft weiter', relState_done:'erledigt', relState_running:'läuft', relState_failed:'fehlgeschlagen', relState_waiting:'wartend', relFailed:'Veröffentlichung fehlgeschlagen', relStill:'Der Branch stable hat sich nicht bewegt.', relDetail:'Details', relPublished:'{version} ist die stabile Version', relReceive:'Wer „stable“ gewählt hat, bekommt sie beim nächsten Update.', relLog:'Veröffentlichter Changelog', relRevert:'Zurück zu {version}', relReverted:'{version} ist wieder die stabile Version', relRevertedHelp:'{from} bleibt in {branch}. Zwischenzeitlich gespeicherte Daten bleiben unverändert.',
       sheetLatest:'Letzter Stand', sheetNoNews:'Noch keine Nachricht vom Agenten.', sheetWaiting:'Wartet auf deine Antwort', sheetAnswered:'Du hast geantwortet', sheetWorking:'Ein Agent arbeitet daran', sheetDone:'Erledigt', sheetReplied:'Deine Antwort, {date}: {body}',
@@ -5213,7 +5213,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         ...options.map(([key,title]) => h('button',{key,type:'button',role:'radio',['data-' + name]:key,'aria-checked':value === key,tabIndex:value === key ? 0 : -1,disabled,onClick:() => choose(key),onKeyDown:move},text(title)))));
   }
   // Project stage, applied at once; « Undo » asks the server to restore what the change closed.
-  function ProjectStage({slug, testers, pending, running, language, adopt, reload, refresh}) {
+  function ProjectStage({slug, deliverable, testers, pending, running, language, adopt, reload, refresh, active}) {
     const [pick,setPick] = useState(null), [langPick,setLangPick] = useState(null), [error,setError] = useState(''), [said,setSaid] = useState(null), sending = useRef(false), langSending = useRef(false);
     useEffect(() => { if (!said) return undefined; const timer = setTimeout(() => setSaid(null), 6000); return () => clearTimeout(timer); }, [said]);
     const real = testers ? 'testers' : 'building', value = pick || real, locked = running;
@@ -5221,16 +5221,18 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (sending.current || locked || stage === real) return;
       sending.current = true; setPick(stage); setError(''); setSaid(null);
       try {
-        await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/release/stage',{method:'POST',body:JSON.stringify(restore ? {stage,restore} : {stage})});
+        const value = await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/release/stage' + (deliverable != null ? '?deliverable=' + encodeURIComponent(deliverable) : ''),{method:'POST',body:JSON.stringify({...restore && {restore},stage})});
+        if (!active.current) return;
+        if (deliverable != null) adopt(value);
         if (!restore) setSaid({previous:real,stage,closed:stage === 'building' && !!pending});
-      } catch (e) { setError(readError(e)); if (testers) refresh(); }
+      } catch (e) { if (!active.current) return; setError(readError(e)); if (testers) refresh(); }
       try { await reload(); } finally { sending.current = false; setPick(null); }
     }
     async function chooseLanguage(next) {
       if (langSending.current || next === language) return;
       langSending.current = true; setLangPick(next); setError('');
-      try { adopt(await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/release/language',{method:'POST',body:JSON.stringify({language:next})})); }
-      catch (e) { setError(readError(e)); }
+      try { const value = await SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/release/language' + (deliverable != null ? '?deliverable=' + encodeURIComponent(deliverable) : ''),{method:'POST',body:JSON.stringify({language:next})}); if (active.current) adopt(value); }
+      catch (e) { if (active.current) setError(readError(e)); }
       finally { langSending.current = false; setLangPick(null); }
     }
     return h('div',{className:'release-stage'},
@@ -5245,22 +5247,44 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   // Milestone: what waits on the main branch reaches stable only on a click here.
   function Release({slug, name, testers, generatedAt, reload}) {
+    const [deliverables,setDeliverables] = useState([]), [deliverable,setDeliverable] = useState(null);
+    const [discovered,setDiscovered] = useState(false), [discoveryError,setDiscoveryError] = useState(''), [attempt,setAttempt] = useState(0);
+    useEffect(() => {
+      let live = true;
+      SDK.fetchJSON(API + 'projects/' + encodeURIComponent(slug) + '/release/deliverables').then(value => {
+        if (!Array.isArray(value.deliverables) || value.deliverables.some(id => typeof id !== 'string' || !id)) throw new Error('Invalid deliverables');
+        if (live && value.deliverables.length) {
+          setDeliverables(value.deliverables);
+          setDeliverable(value.deliverables[0]);
+        }
+        if (live) { setDiscovered(true); setDiscoveryError(''); }
+      }).catch(e => { if (live) setDiscoveryError(readError(e)); });
+      return () => { live = false; };
+    }, [slug,attempt]);
+    if (!discovered) return h('section',{className:'section release'},discoveryError ? h(ReadFailed,{what:t('relReadFailed'),retry:() => { setDiscoveryError(''); setAttempt(n => n + 1); }}) : loadingBox(t('relLoading'),'release-loading',sk('60%','sk-title'),sk('100%','release-log-sk')));
+    return h(Fragment,null,
+      deliverables.length > 1 && h('label',{className:'release-deliverable'},t('relDeliverable'),
+        h('select',{value:deliverable,onChange:e => setDeliverable(e.target.value)},...deliverables.map(item => h('option',{key:item,value:item},text(item))))),
+      h(ReleaseDetails,{key:deliverable ?? 'legacy',slug,name,testers,generatedAt,reload,deliverable}));
+  }
+  function ReleaseDetails({slug, name, testers, generatedAt, reload, deliverable}) {
     const url = API + 'projects/' + encodeURIComponent(slug) + '/release';
     const [view,setView] = useState(null), [unread,setUnread] = useState(''), [failure,setFailure] = useState(''), [busy,setBusy] = useState(false), [asking,setAsking] = useState(false);
-    const sending = useRef(false), serial = useRef(0), seen = useRef(generatedAt);
+    const sending = useRef(false), serial = useRef(0), seen = useRef(generatedAt), active = useRef(true);
+    useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
     const load = useCallback(async () => {
       const n = ++serial.current;
-      try { const value = await SDK.fetchJSON(url); if (n === serial.current) { setView(value); setUnread(''); } }
+      try { const value = await SDK.fetchJSON(url + (deliverable != null ? '?deliverable=' + encodeURIComponent(deliverable) : '')); if (n === serial.current) { setView(value); setUnread(''); } }
       catch (e) { if (n === serial.current) setUnread(readError(e)); }
-    }, [url]);
+    }, [url,deliverable]);
     const pending = view && view.pending, status = pending && pending.status, returning = view && view.returning, running = status === 'publishing' || !!returning;
     // The key carries the agent's text: a new draft replaces what was typed over the previous one.
     const [selected,setSelected] = useState(null);
     const target = status === 'ready' && (pending.targets || []).find(x => x.sha + ':' + x.version === selected);
     const initialLog = target ? target.changelog : pending?.changelog || '';
-    const [log,setLog] = useDraft(pending ? 'release:' + slug + ':' + pending.sha + ':' + (target ? target.version + ':' : '') + initialLog : null, initialLog);
-    const [remark,setRemark,clearRemark] = useDraft(pending ? 'release-remark:' + slug + ':' + pending.sha : null);
-    useEffect(() => { if (testers) load(); else { serial.current++; setView(null); setUnread(''); } }, [load,testers]);
+    const [log,setLog] = useDraft(pending ? 'release:' + slug + ':' + (deliverable != null ? deliverable + ':' : '') + pending.sha + ':' + (target ? target.version + ':' : '') + initialLog : null, initialLog);
+    const [remark,setRemark,clearRemark] = useDraft(pending ? 'release-remark:' + slug + ':' + (deliverable != null ? deliverable + ':' : '') + pending.sha : null);
+    useEffect(() => { if (testers || deliverable != null) load(); else { serial.current++; setView(null); setUnread(''); } return () => { serial.current++; }; }, [load,testers,deliverable]);
     useEffect(() => { if (seen.current === generatedAt) return; seen.current = generatedAt; if (status === 'drafting') load(); }, [generatedAt]);
     useEffect(() => {
       if (!running) return undefined;
@@ -5272,15 +5296,17 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       if (sending.current) return;
       sending.current = true; setBusy(true); setFailure('');
       try {
-        const value = await SDK.fetchJSON(url + '/' + action,{method:'POST',body:JSON.stringify(body)});
+        const value = await SDK.fetchJSON(url + '/' + action + (deliverable != null ? '?deliverable=' + encodeURIComponent(deliverable) : ''),{method:'POST',body:JSON.stringify(body)});
+        if (!active.current) return;
         serial.current++; setView(value); setUnread(''); setAsking(false); if (done) done();
-      } catch (e) { setFailure(readError(e)); }
+      } catch (e) { if (active.current) setFailure(readError(e)); }
       finally { sending.current = false; setBusy(false); }
     }
     const adopt = value => { serial.current++; setView(value); setUnread(''); };
-    const control = h(ProjectStage,{slug,testers,pending,running,language:view?.language,adopt,reload,refresh:load});
+    const activeTesters = deliverable != null ? view?.stage === 'testers' : testers;
+    const control = (deliverable == null || view) && h(ProjectStage,{slug,deliverable,testers:activeTesters,pending,running,language:view?.language,adopt,reload,refresh:load,active});
     const block = (...kids) => h(Fragment,null,control,kids.length > 0 && h('section',{className:'section release','aria-live':'polite','aria-label':t('relTitle')},...kids));
-    if (!testers || view && view.stage !== 'testers') return block();
+    if ((!testers && deliverable == null) || view && view.stage !== 'testers') return block();
     if (!view) return block(unread ? h(ReadFailed,{what:t('relReadFailed'),retry:load}) : loadingBox(t('relLoading'),'release-loading',
       sk('60%','sk-title'),h('div',{className:'release-track'},sk('48px','release-version-sk'),sk('100%','release-line-sk'),sk('48px','release-version-sk')),
       sk('100%','release-log-sk'),h('div',{className:'release-actions'},sk('200px','release-button-sk'),sk('110px','release-button-sk'))));
@@ -5966,6 +5992,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 `;
   const CSS_RELEASE = `
 .pilotage .release h2{font-size:20px;line-height:1.3;margin:0 0 4px;overflow-wrap:anywhere}
+.pilotage .release-deliverable{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;color:var(--ink)}
+.pilotage .release-deliverable select{min-height:44px;max-width:100%;color:var(--ink);background:var(--portal-page-background);border:1px solid var(--line);border-radius:var(--r-control);padding:0 12px;font:inherit}
 .pilotage .release h3{margin:18px 0 6px;font-size:14px}
 .pilotage .release p{margin:0;overflow-wrap:anywhere}
 .pilotage .release .release-soft{color:var(--muted)}

@@ -46,6 +46,26 @@ def _path(directory, slug):
     return Path(directory) / 'releases.json'
 
 
+def scope(directory, deliverable):
+    if deliverable is None:
+        return directory
+    if not isinstance(deliverable, str) or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,63}', deliverable):
+        raise ValueError('invalid deliverable')
+    return Path(directory) / 'deliverables' / deliverable
+
+
+def stable_branch(deliverable=None):
+    scope('', deliverable)
+    return f'pilotage/{deliverable}/stable' if deliverable is not None else 'stable'
+
+
+def tag_name(version, deliverable=None):
+    scope('', deliverable)
+    if not isinstance(version, str) or not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]*', version) or '..' in version or version.endswith(('.', '.lock')):
+        raise ReleaseError('bad_version')
+    return f'pilotage/{deliverable}/v{version}' if deliverable is not None else 'v' + version
+
+
 def _default():
     return {'stage': 'building', 'folder': '', 'pending': None, 'history': [], 'stable_commit': None, 'last': None}
 
@@ -57,7 +77,8 @@ def read_all(directory):
         return {}
 
 
-def read(directory, slug):
+def read(directory, slug, deliverable=None):
+    directory = scope(directory, deliverable)
     _path(directory, slug)
     state = read_all(directory).get(slug) or _default()
     if (state.get('pending') or {}).get('status') == 'publishing':
@@ -80,7 +101,8 @@ def read(directory, slug):
     return state
 
 
-def update(directory, slug, change):
+def update(directory, slug, change, deliverable=None):
+    directory = scope(directory, deliverable)
     path = _path(directory, slug)
     with pilotage_store.lock(path):
         data = read_all(directory)
@@ -91,7 +113,8 @@ def update(directory, slug, change):
 
 
 @contextlib.contextmanager
-def project_lock(directory, slug):
+def project_lock(directory, slug, deliverable=None):
+    directory = scope(directory, deliverable)
     _path(directory, slug)
     Path(directory).mkdir(parents=True, exist_ok=True)
     with open(Path(directory) / f'release-{slug}.lock', 'a') as stream:
@@ -120,7 +143,7 @@ def git(folder, *args, **kwargs):
     return _run(['git', *args], folder, **kwargs)
 
 
-def fetch(folder, online=True):
+def fetch(folder, online=True, deliverable=None):
     """Default branch, its head and origin/stable; `online=False` reads what the last fetch left."""
     try:
         if not folder or not Path(folder).is_dir() or git(folder, 'remote', 'get-url', 'origin', check=False) is None:
@@ -135,7 +158,14 @@ def fetch(folder, online=True):
             ref = git(folder, 'symbolic-ref', 'refs/remotes/origin/HEAD', check=False)
             branch = (ref or 'refs/remotes/origin/main').removeprefix('refs/remotes/origin/')
         sha = git(folder, 'rev-parse', '--verify', f'refs/remotes/origin/{branch}^{{commit}}')
-        stable = git(folder, 'rev-parse', '--verify', 'refs/remotes/origin/stable^{commit}', check=False)
+        if online:
+            ref = f'refs/heads/{stable_branch(deliverable)}'
+            remote = git(folder, 'ls-remote', '--refs', 'origin', ref)
+            stable = remote.split('\t', 1)[0] if remote else None
+            if stable and git(folder, 'rev-parse', '--verify', f'{stable}^{{commit}}', check=False) != stable:
+                raise ValueError('stable changed during fetch')
+        else:
+            stable = git(folder, 'rev-parse', '--verify', f'refs/remotes/origin/{stable_branch(deliverable)}^{{commit}}', check=False)
     except ReleaseError:
         raise
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -155,7 +185,13 @@ def show(folder, ref, name):
     return git(folder, 'show', f'{ref}:{name}', check=False)
 
 
-def version_at(folder, ref):
+def version_at(folder, ref, deliverable=None):
+    if deliverable is not None:
+        path = release_config(folder, ref, deliverable).get('version_file')
+        if path is not None:
+            if not isinstance(path, str) or not re.fullmatch(r'[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/VERSION', path):
+                raise ValueError('invalid version_file')
+            return show(folder, ref, path) or None
     text = show(folder, ref, 'plugin.yaml')
     match = re.search(r'^version:\s*[\"\']?([^\s\"\']+)', text or '', re.M)
     if match:
@@ -180,12 +216,24 @@ def version_at(folder, ref):
     return show(folder, ref, 'VERSION') or None
 
 
-def site_config(folder, ref):
+def release_config(folder, ref, deliverable=None):
+    scope('', deliverable)
     try:
-        value = json.loads(show(folder, ref, 'pilotage.json') or '{}').get('release', {}).get('site')
-        return value if isinstance(value, dict) else None
+        config = json.loads(show(folder, ref, 'pilotage.json') or '{}').get('release', {})
+        if deliverable is not None:
+            config = config.get('deliverables', {}).get(deliverable)
+            if not isinstance(config, dict):
+                raise ValueError('unknown deliverable')
+        return config if isinstance(config, dict) else {}
     except (ValueError, AttributeError):
-        return None
+        if deliverable is not None:
+            raise ValueError('unknown or invalid deliverable') from None
+        return {}
+
+
+def site_config(folder, ref, deliverable=None):
+    value = release_config(folder, ref, deliverable).get('site')
+    return value if isinstance(value, dict) else None
 
 
 def _undeclared(site):
@@ -224,27 +272,22 @@ def online(url, folder):
     return None
 
 
-def test_command(folder, ref):
-    try:
-        value = json.loads(show(folder, ref, 'pilotage.json') or '{}').get('release', {}).get('test')
-    except (ValueError, AttributeError):
-        value = None
+def test_command(folder, ref, deliverable=None):
+    value = release_config(folder, ref, deliverable).get('test')
     if not isinstance(value, str) or not value.strip():
         raise ReleaseError('no_test')
     return value
 
 
-def remote_tag(folder, version):
-    if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]*', version):
-        raise ReleaseError('bad_version')
-    tag = 'v' + version
+def remote_tag(folder, version, deliverable=None):
+    tag = tag_name(version, deliverable)
     lines = git(folder, 'ls-remote', 'origin', f'refs/tags/{tag}', f'refs/tags/{tag}^{{}}')
     refs = dict(line.split('\t', 1)[::-1] for line in lines.splitlines())
     return refs.get(f'refs/tags/{tag}^{{}}') or refs.get(f'refs/tags/{tag}')
 
 
-def _free_tag(folder, version, sha):
-    tagged = remote_tag(folder, version)
+def _free_tag(folder, version, sha, deliverable=None):
+    tagged = remote_tag(folder, version, deliverable)
     if tagged and tagged != sha:
         raise ReleaseError('tag_taken', version=version)
     return tagged
@@ -258,6 +301,8 @@ def released(state, stable):
 
 
 def _eligible(folder, sha, state, stable):
+    if stable is None and state.get('stable_commit'):
+        raise ReleaseError('outside')
     if not git(folder, 'for-each-ref', '--count=1', '--contains', sha, 'refs/remotes/origin/'):
         raise ReleaseError('not_pushed')
     base = released(state, stable)
@@ -267,7 +312,7 @@ def _eligible(folder, sha, state, stable):
         raise ReleaseError('not_contained', base=base[:7])
 
 
-def targets(folder, state, stable):
+def targets(folder, state, stable, deliverable=None):
     """Existing origin tags within the drafted milestone, with their own change summaries."""
     pending = state['pending']
     base = released(state, stable)
@@ -275,7 +320,9 @@ def targets(folder, state, stable):
     refs = dict(line.split('\t', 1)[::-1] for line in lines.splitlines())
     result = []
     for ref, obj in refs.items():
-        match = re.fullmatch(r'refs/tags/v([0-9A-Za-z][0-9A-Za-z._-]*)', ref)
+        prefix = f'pilotage/{deliverable}/' if deliverable is not None else ''
+        scope('', deliverable)
+        match = re.fullmatch(r'refs/tags/' + re.escape(prefix) + r'v([0-9A-Za-z][0-9A-Za-z._-]*)', ref)
         if not match:
             continue
         version = match[1]
@@ -288,19 +335,20 @@ def targets(folder, state, stable):
             continue
         try:
             _eligible(folder, sha, state, stable)
-            test_command(folder, sha)
-            _site_at(folder, sha, state)
-            manifest = version_at(folder, sha)
+            test_command(folder, sha, deliverable)
+            _site_at(folder, sha, state, deliverable)
+            manifest = version_at(folder, sha, deliverable)
             if manifest and manifest != version:
                 continue
-        except ReleaseError:
+        except ValueError:
             continue
         changes = git(folder, 'log', '--format=- %s', f'{base}..{sha}' if base else sha)
         result.append({'sha': sha, 'version': version, 'changelog': changes})
     return result
 
 
-def draft(directory, slug, changelog, tries=(), commit=None, version=None):
+def draft(directory, slug, changelog, tries=(), commit=None, version=None, deliverable=None):
+    directory = scope(directory, deliverable)
     with project_lock(directory, slug):
         state = read(directory, slug)
         pending = state.get('pending')
@@ -311,13 +359,13 @@ def draft(directory, slug, changelog, tries=(), commit=None, version=None):
         if not changelog.strip():
             raise ReleaseError('empty_changelog')
         folder = state['folder']
-        _, _, stable = fetch(folder)
+        _, _, stable = fetch(folder, deliverable=deliverable)
         sha = git(folder, 'rev-parse', '--verify', f'{commit or pending["sha"]}^{{commit}}', check=False)
         if not sha:
             raise ReleaseError('unknown_commit')
         _eligible(folder, sha, state, stable)
-        test_command(folder, sha)
-        manifest = version_at(folder, sha)
+        test_command(folder, sha, deliverable)
+        manifest = version_at(folder, sha, deliverable)
         if manifest and version and manifest != version:
             raise ReleaseError('version_differs')
         if not manifest and not version and state['history']:
@@ -328,11 +376,11 @@ def draft(directory, slug, changelog, tries=(), commit=None, version=None):
             while True:  # after going back, the next numbers are already tagged
                 minor += 1
                 version = f'{major}.{minor}.0'
-                if remote_tag(folder, version) in (None, sha):
+                if remote_tag(folder, version, deliverable) in (None, sha):
                     break
         version = manifest or version or '0.1.0'
-        _free_tag(folder, version, sha)
-        site = _site_at(folder, sha, state)
+        _free_tag(folder, version, sha, deliverable)
+        site = _site_at(folder, sha, state, deliverable)
         if site is not None and online(site['preview_url'], folder) != sha:
             _put_online(folder, sha, version, site, site['preview'], site['preview_url'], prefix='preview')
         def save(s):
@@ -342,23 +390,24 @@ def draft(directory, slug, changelog, tries=(), commit=None, version=None):
         return update(directory, slug, save)
 
 
-def _connect(folder):
-    _, head, stable = fetch(folder)
+def _connect(folder, deliverable=None):
+    _, head, stable = fetch(folder, deliverable=deliverable)
+    selected = release_config(folder, head, deliverable)
     try:
         data = json.loads(show(folder, head, 'pilotage.json') or '{}')
-        declared = data.get('release', {}).get('site')
+        declared = selected.get('site')
     except (ValueError, AttributeError):
         data, declared = {}, None
     files = git(folder, 'ls-tree', '-r', '--name-only', head).splitlines()
     names = {'wrangler.toml', 'wrangler.json', 'wrangler.jsonc', 'vercel.json', 'netlify.toml', 'railway.toml', 'railway.json', 'fly.toml', 'firebase.json', 'render.yaml'}
-    is_site = isinstance(declared, dict) or (declared is not False and ('site' in data or any(Path(f).name in names for f in files)))
+    is_site = isinstance(declared, dict) or (deliverable is None and declared is not False and ('site' in data or any(Path(f).name in names for f in files)))
     if not is_site:
-        test_command(folder, head)
+        test_command(folder, head, deliverable)
         return None, None, stable
     site = declared if isinstance(declared, dict) else {}
     missing = []
     try:
-        test_command(folder, head)
+        test_command(folder, head, deliverable)
     except ReleaseError:
         missing.append(('test', {}))
     missing.extend(_undeclared(site))
@@ -375,7 +424,7 @@ def _connect(folder):
         if not public:
             missing.append(('online', {'url': site['url']}))
         else:
-            old = site_config(folder, public) or {}
+            old = site_config(folder, public, deliverable) or {}
             if not isinstance(old.get('deploy'), str) or not old['deploy'].strip():
                 missing.append(('redeploy', {}))
             if pilotage_urls.web_url(site.get('preview_url')):
@@ -387,17 +436,18 @@ def _connect(folder):
     return site, public, stable
 
 
-def set_stage(directory, slug, stage, folder, restore=False):
+def set_stage(directory, slug, stage, folder, restore=False, deliverable=None):
     """Switch stage without touching Git. Leaving testers closes the milestone; `restore` undoes that."""
+    directory = scope(directory, deliverable)
     with project_lock(directory, slug):
         current = read(directory, slug)
-        connection = _connect(folder) if stage == 'testers' and current['stage'] != 'testers' else None
+        connection = _connect(folder, deliverable) if stage == 'testers' and current['stage'] != 'testers' else None
         def change(s):
             if connection:
                 site, public, stable = connection
                 s['site'] = {k: site[k] for k in ('url', 'preview_url')} if site is not None else None
                 if site is not None and (not s['history'] or s['history'][-1]['sha'] != public):
-                    s['history'].append({'version': version_at(folder, public) or public[:7], 'sha': public, 'at': None, 'changelog': ''})
+                    s['history'].append({'version': version_at(folder, public, deliverable) or public[:7], 'sha': public, 'at': None, 'changelog': ''})
                     s['stable_commit'] = stable
             if stage != s['stage']:
                 if stage == 'building':
@@ -453,8 +503,8 @@ def _clone(folder, directory):
     return urls[0]
 
 
-def _site_at(folder, sha, state):
-    site = site_config(folder, sha)
+def _site_at(folder, sha, state, deliverable=None):
+    site = site_config(folder, sha, deliverable)
     if (site is None) != (state.get('site') is None):
         raise ReleaseError('site_changed')
     if site is not None:
@@ -504,19 +554,20 @@ def _put_online(folder, sha, version, site, command, url, progress=None, prefix=
         time.sleep(min(CHECK_EVERY, max(0, deadline - time.monotonic())))
 
 
-def preview(directory, slug, folder=None, commit=None):
+def preview(directory, slug, folder=None, commit=None, deliverable=None):
+    directory = scope(directory, deliverable)
     with project_lock(directory, slug):
         state = read(directory, slug)
         folder = os.path.abspath(folder or state.get('folder') or os.getcwd())
-        _, head, _ = fetch(folder)
+        _, head, _ = fetch(folder, deliverable=deliverable)
         sha = git(folder, 'rev-parse', '--verify', f'{commit or head}^{{commit}}', check=False)
         if not sha:
             raise ReleaseError('unknown_commit')
-        site = site_config(folder, sha)
+        site = site_config(folder, sha, deliverable)
         missing = _undeclared(site)
         if site is None or missing:
             raise ReleaseError('unconnected', missing=[list(item) for item in missing])
-        version = version_at(folder, sha) or sha[:7]
+        version = version_at(folder, sha, deliverable) or sha[:7]
         if online(site['preview_url'], folder) != sha:
             _put_online(folder, sha, version, site, site['preview'], site['preview_url'], prefix='preview')
         return version, site['preview_url']
@@ -532,8 +583,9 @@ def _landed(folder, state, stable, sha):
     return parents[1:] == [sha] and tree(folder, stable) == tree(folder, sha)
 
 
-def publish(directory, slug):
+def publish(directory, slug, deliverable=None):
     """Publish the pending milestone while the caller owns the project lock."""
+    directory = scope(directory, deliverable)
     state = read(directory, slug)
     steps, step, error = {}, 'tests', 'unreachable'
     def mark(**values):
@@ -546,15 +598,15 @@ def publish(directory, slug):
         pending, folder = state['pending'], state['folder']
         sha, version = pending['sha'], pending['version']
         progress(step, 'running')
-        _, _, stable = fetch(folder)
+        _, _, stable = fetch(folder, deliverable=deliverable)
         landed = _landed(folder, state, stable, sha)
         if not landed:
             _eligible(folder, sha, state, stable)
-        tagged = _free_tag(folder, version, sha)
+        tagged = _free_tag(folder, version, sha, deliverable)
         if pending.get('existing_tag') and tagged != sha:
             raise ReleaseError('changed')
-        command = test_command(folder, sha)
-        site = _site_at(folder, sha, state)
+        command = test_command(folder, sha, deliverable)
+        site = _site_at(folder, sha, state, deliverable)
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
             clone, home, notes = (str(Path(temp) / name) for name in ('repo', 'home', 'notes'))
             origin = _clone(folder, clone)
@@ -566,7 +618,7 @@ def publish(directory, slug):
             step = error = 'release'
             progress(step, 'running')
             Path(notes).write_text(pending['changelog'], encoding='utf-8')
-            tag = 'v' + version
+            tag = tag_name(version, deliverable)
             if not tagged:
                 # -f: the clone may carry a local tag that origin does not have.
                 git(clone, 'tag', '-f', '-a', tag, sha, '--cleanup=verbatim', '-F', notes)
@@ -593,10 +645,11 @@ def publish(directory, slug):
             if not landed:
                 if stable and not ancestor(folder, stable, sha):
                     target = git(clone, 'commit-tree', tree(clone, sha), '-p', stable, '-p', sha, input=f'Publish v{version}\n')
-                git(clone, 'push', 'origin', f'{target}:refs/heads/stable')
+                ref = f'refs/heads/{stable_branch(deliverable)}'
+                git(clone, 'push', f'--force-with-lease={ref}:{stable or ""}', 'origin', f'{target}:{ref}')
             def finish(s):
                 if not landed and stable and stable != s.get('stable_commit'):
-                    s['history'].append({'version': version_at(folder, stable) or stable[:7], 'sha': stable, 'at': None, 'changelog': ''})
+                    s['history'].append({'version': version_at(folder, stable, deliverable) or stable[:7], 'sha': stable, 'at': None, 'changelog': ''})
                 s['history'].append({'version': version, 'sha': sha, 'at': datetime.now(timezone.utc).isoformat(), 'changelog': pending['changelog']})
                 s.update(stable_commit=target, pending=None, last={'kind': 'published'},
                          site={k: site[k] for k in ('url', 'preview_url')} if site is not None else None)
@@ -608,8 +661,9 @@ def publish(directory, slug):
     return read(directory, slug)
 
 
-def back(directory, slug, version, again=False, *, locked=False):
+def back(directory, slug, version, again=False, *, locked=False, deliverable=None):
     """Return to a previous release, optionally restoring the current site."""
+    directory = scope(directory, deliverable)
     with contextlib.nullcontext() if locked else project_lock(directory, slug):
         state = read(directory, slug)
         history = state['history']
@@ -621,7 +675,7 @@ def back(directory, slug, version, again=False, *, locked=False):
         if len(history) < (1 if again else 2) or history[-1 if again else -2]['version'] != version:
             return state
         folder = state['folder']
-        _, _, stable = fetch(folder)
+        _, _, stable = fetch(folder, deliverable=deliverable)
         if not again and (not stable or stable != state.get('stable_commit')):
             raise ReleaseError('outside')
         current, previous = history[-1]['version'], history[-1 if again else -2]
@@ -633,7 +687,7 @@ def back(directory, slug, version, again=False, *, locked=False):
             update(directory, slug, lambda s: s.update(returning={'version': version, 'sha': previous['sha'], 'again': again, 'steps': {}}))
         try:
             if site is not None:
-                config = _site_at(folder, previous['sha'], state)
+                config = _site_at(folder, previous['sha'], state, deliverable)
                 progress('deploy', 'running')
                 def checking():
                     progress('deploy', 'done')
@@ -647,7 +701,8 @@ def back(directory, slug, version, again=False, *, locked=False):
                 clone = str(Path(temp) / 'repo')
                 _clone(folder, clone)
                 target = git(clone, 'commit-tree', tree(clone, previous['sha']), '-p', stable, input=f'Back to v{version}\n')
-                git(clone, 'push', 'origin', f'{target}:refs/heads/stable')
+                ref = f'refs/heads/{stable_branch(deliverable)}'
+                git(clone, 'push', f'--force-with-lease={ref}:{stable or ""}', 'origin', f'{target}:{ref}')
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             if site is None:
                 raise ReleaseError('stable', str(exc)) from exc
