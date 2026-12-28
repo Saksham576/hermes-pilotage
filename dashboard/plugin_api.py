@@ -1739,7 +1739,7 @@ def _products_data():
     with ThreadPoolExecutor(max_workers=32) as pool:
         manifests_f = {p.slug:pool.submit(read_manifest, p) for p in native}
         rows_f = pool.submit(safely, lambda:product_rows(token))
-        usage_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, event, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project, event', (start,start-WEEK,now-30*86400,now)))
+        usage_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, event, code, label, MAX(created_at) AS latest, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 AND created_at > ?2 THEN 1 ELSE 0 END) AS before, SUM(CASE WHEN created_at > ?3 THEN 1 ELSE 0 END) AS recent FROM usage_events WHERE created_at > ?3 AND created_at <= ?4 GROUP BY project, code IS NULL, COALESCE(code, event)', (start,start-WEEK,now-30*86400,now)))
         fb_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], "SELECT project, SUM(CASE WHEN created_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN created_at <= ?1 THEN 1 ELSE 0 END) AS before FROM feedback WHERE status != 'spam' AND created_at > ?2 AND created_at <= ?3 GROUP BY project", (start,start-WEEK,now)))
         interest_f = pool.submit(safely, lambda:d1_query(token, config()['products']['feedback']['database_id'], 'SELECT project, SUM(CASE WHEN confirmed_at > ?1 THEN 1 ELSE 0 END) AS week, SUM(CASE WHEN confirmed_at <= ?1 AND confirmed_at > ?2 THEN 1 ELSE 0 END) AS before, COUNT(*) AS total FROM interest WHERE confirmed_at IS NOT NULL GROUP BY project', (start,start-WEEK)))
         names_f = pool.submit(safely, lambda:database_names(token), {})
@@ -1761,7 +1761,10 @@ def _products_data():
             u = usages.setdefault(r['project'], {'week':0, 'before':0, 'recent':0, 'events':[]})
             week, before = r.get('week') or 0, r.get('before') or 0
             u['week'] += week; u['before'] += before; u['recent'] += r.get('recent') or 0
-            if week or before: u['events'].append(dict(event=r['event'], week=week, before=before))
+            if week or before:
+                item = dict(event=r['event'], week=week, before=before)
+                if r.get('code') is not None: item.update(code=r['code'], label=r['label'])
+                u['events'].append(item)
         for u in usages.values(): u['events'].sort(key=lambda e:(-e['week'], -e['before']))
         fbs = {r['project']:r for r in feedback or []}
         jobs = {}; labels = {}

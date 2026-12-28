@@ -249,6 +249,8 @@ Each figure covers the last 7 days against the 7 before. Each project's usage ce
 | Sign-ups | addresses confirmed on the interest list | feedback database |
 | Feedback | feedback received through the widget, spam excluded | feedback database |
 
+A usage ping may carry `code` and `label` together: the code identifies a use case and the label describes it. The board lists current use cases per project. The feedback database's `usage_events` table needs nullable TEXT columns `code` and `label`; both are null for uncoded pings.
+
 A product can replace a figure with its own query in a `pilotage.json` at the root of its repository. Give each one a `description`: one sentence saying what is counted. Without it, the project page shows the label and source and says the definition is missing. For the default usage counter, Pilotage can show the event names observed in the feedback database during the last 7 days; it cannot infer what those names mean. For a custom `actions` query, those event names still come from the feedback database and are not necessarily a breakdown of the custom figure.
 
 ```json

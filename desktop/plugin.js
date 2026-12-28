@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.68.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.69.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -3628,6 +3628,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         ...metrics.map(([key]) => h('div',{key,className:'board-cell'},h('span',{className:'board-label'},sk('70%','board-sk-label')),sk('55%','board-sk-value'),sk('75%','board-sk-prev')))))))
         : list.map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
+          const useCases = ((kpis.actions || {}).events || []).filter(e => e.code != null && e.week > 0);
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
             h('div',{className:'board-name'},
               only ? h('strong',null,text(p.name)) : h('button',{type:'button',onClick:() => onPick(p.project)},projectName(p.name,p.project)),
@@ -3642,6 +3643,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
                 h('small',{className:'board-prev'},!ok ? t('unmeasured') : k.before == null ? t('beforeUnmeasured')
                   : [k.week > k.before ? '▲' : k.week < k.before ? '▼' : '=',h('span',{key:'w',className:'board-avant'},t('before')),' ' + k.before], more && h('span',{'aria-hidden':true},open === p.slug ? ' ▴' : ' ▾')));
             }),
+            useCases.length > 0 && h('div',{className:'board-usage'},text(useCases.map(e => e.week + ' ' + e.label).join(' · '))),
             open === p.slug && measured(kpis.actions) && h('div',{className:'board-detail',id:'usage-' + p.slug},h('strong',null,text(kpis.actions.label || t('actions'))),usageDetail(kpis.actions)));
         })),
       h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),
@@ -3654,7 +3656,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   function usageDetail(figure) {
     if (Array.isArray(figure.events)) return figure.events.length ? figure.events.map(e => {
       const words = usageWords[config.language === 'fr' ? 'fr' : 'en'];
-      return h('span',{className:'usage-item',key:e.event},h('b',null,e.week),' ',text(Object.hasOwn(words,e.event) ? words[e.event][plural(e.week) === 'One' ? 0 : 1] : e.event),h('small',null,t('before'),' ',e.before));
+      return h('span',{className:'usage-item',key:e.code != null ? 'code:' + e.code : 'event:' + e.event},h('b',null,e.week),' ',text(e.code != null ? e.label : Object.hasOwn(words,e.event) ? words[e.event][plural(e.week) === 'One' ? 0 : 1] : e.event),h('small',null,t('before'),' ',e.before));
     }) : t('usageNone');
     const about = figure.about || {};
     return [text(about.counts || t('definitionMissing')), ' · ', text(t('usageSource',{source:about.source || '—'}))];
@@ -5801,6 +5803,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const CSS_HISTORY = `
 .pilotage .history-header .history-close{height:36px;min-height:36px;max-height:36px;padding:0 12px}.pilotage .news-section .history-open{margin-top:12px}
 .pilotage button.board-cell{padding:0;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer;align-content:start}.pilotage button.board-cell:hover,.pilotage button.board-cell[aria-expanded=true]{background:var(--hover)}
+.pilotage .board-usage{grid-column:1/-1;min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:12px;line-height:1.5;padding:6px 0;color:var(--ink)}
 .pilotage .board-detail{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px;padding:8px 0;color:var(--ink)}.pilotage .usage-item{display:inline-flex;align-items:baseline;gap:3px}.pilotage .usage-item small{color:var(--muted);margin-left:3px}.pilotage .usage-definition .usage-item{margin-right:18px}
 .pilotage .usage-definition{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.4;margin-top:6px;color:var(--muted)}
 .pilotage .figures-list{margin:18px 0 0}.pilotage .figures-list>div{padding:9px 0;border-top:1px solid var(--line)}.pilotage .figures-list dt{font-weight:700}.pilotage .figures-list dd{margin:2px 0 0}.pilotage .figure-muted,.pilotage .board-source{color:var(--muted)}.pilotage .figures-list small,.pilotage .board-source{display:block;font-size:12px}.pilotage .board-source{overflow-wrap:anywhere;color:var(--ink)}

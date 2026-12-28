@@ -891,6 +891,38 @@ def test_absolute_legal_entries_never_leave_the_product_host(env, monkeypatch):
     assert by_label['/mentions'] is True
 
 
+def test_usage_codes_group_in_sql_and_keep_latest_label(env, monkeypatch):
+    import sqlite3
+    api = public_fixture(env, monkeypatch)
+    original = api.d1_query
+    now = int(api.time.time())
+    db = sqlite3.connect(':memory:', check_same_thread=False)
+    db.row_factory = sqlite3.Row
+    db.execute('CREATE TABLE usage_events(project TEXT,event TEXT,code TEXT,label TEXT,created_at INTEGER)')
+    db.executemany('INSERT INTO usage_events VALUES(?,?,?,?,?)', [
+        ('bebe','start','start','old label',now-200),
+        ('bebe','finish','start','chapters finished',now-100),
+        ('bebe','view','view','stories opened',now-150),
+        ('bebe','start',None,None,now-50),
+        ('bebe','finish','start','previous label',now-api.WEEK-100),
+        ('seul','start','start','other project',now-70),
+    ])
+    def d1(token, database, sql, params=()):
+        if 'FROM usage_events' in sql:
+            return [dict(row) for row in db.execute(sql, params)]
+        return original(token, database, sql, params)
+    monkeypatch.setattr(api, 'd1_query', d1)
+    products = env[0].get('/products').json()['products']
+    actions = next(p for p in products if p['slug'] == 'recipe-box')['kpis']['actions']
+    assert (actions['week'], actions['before']) == (4, 1)
+    coded = next(e for e in actions['events'] if e.get('code') == 'start')
+    assert coded == {'event':'finish','code':'start','label':'chapters finished','week':2,'before':1}
+    assert {'event':'start','week':1,'before':0} in actions['events']
+    assert next(e for e in actions['events'] if e.get('code') == 'view')['label'] == 'stories opened'
+    assert next(p for p in products if p['slug'] == 'seul')['kpis']['actions']['events'][0]['label'] == 'other project'
+    db.close()
+
+
 def test_products_merge_and_compare_weeks(env, monkeypatch):
     public_fixture(env, monkeypatch)
     response = env[0].get('/products')
@@ -1041,15 +1073,15 @@ def test_product_extra_queries_select_only_counts(env, monkeypatch):
     original=api.d1_query; sqls=[]
     db=sqlite3.connect(':memory:',check_same_thread=False)
     db.row_factory=sqlite3.Row
-    db.executescript('''CREATE TABLE usage_events(project,created_at,features,event);
+    db.executescript('''CREATE TABLE usage_events(project,created_at,features,event,code,label);
       CREATE TABLE feedback(project,status); CREATE TABLE interest(project,confirmed_at,utm_source);''')
     now=int(time.time())
-    db.executemany('INSERT INTO usage_events VALUES (?,?,?,?)', [('bebe',now-30,'["src-forum","src-test"]','ouvrir'),('bebe',now-20,'["src-forum"]','ouvrir'),('bebe',now-8*86400,'[]','download'),('bebe',now-20*86400,'[]','old')])
+    db.executemany('INSERT INTO usage_events(project,created_at,features,event) VALUES (?,?,?,?)', [('bebe',now-30,'["src-forum","src-test"]','ouvrir'),('bebe',now-20,'["src-forum"]','ouvrir'),('bebe',now-8*86400,'[]','download'),('bebe',now-20*86400,'[]','old')])
     db.execute("INSERT INTO feedback VALUES ('bebe','new')")
     db.execute("INSERT INTO interest VALUES ('bebe',?,'forum')",(now-10,))
     def capture(token, database, sql, params=()):
         sqls.append(sql)
-        if 'project=?1' in sql or 'GROUP BY project, event' in sql:
+        if 'project=?1' in sql or 'GROUP BY project, code IS NULL' in sql:
             return [dict(row) for row in db.execute(sql,params)]
         return original(token,database,sql,params)
     monkeypatch.setattr(api,'d1_query',capture)
