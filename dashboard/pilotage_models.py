@@ -90,7 +90,7 @@ def _model_rows(counts, efforts=None, measures=None):
     return result
 
 
-def read(cards, ro, root, settings):
+def read(cards, ro, home, settings):
     """Fetch up to 100 board/task pairs, grouping all database reads by board/profile."""
     boards = {b['slug'] for b in kb.list_boards(include_archived=False)}
     grouped = collections.defaultdict(list)
@@ -132,7 +132,7 @@ def read(cards, ro, root, settings):
             if run['_session']:
                 by_profile[run['profile']].append(run)
     try:
-        stores = dict(indicators.session_stores(root))
+        stores = dict(indicators.session_stores(home))
     except (OSError, ValueError, ImportError):
         stores = {}
     router = settings.get('router') or {}
@@ -212,8 +212,10 @@ def read(cards, ro, root, settings):
         running = next((r for r in result['runs'] if r['status'] == 'running'), None)
         if running and running.get('_level'):
             thinking = {'level': running['_level']}
-            home = root if running['profile'] == 'default' else root / 'profiles' / running['profile']
-            effort = running['_effort'] or pilotage_config.read_effort(home / 'config.yaml')
+            # A level exists only when this profile's sessions are in scope, so its config is too.
+            root = pilotage_config.root_of(home)
+            folder = root if running['profile'] == 'default' else root / 'profiles' / running['profile']
+            effort = running['_effort'] or pilotage_config.read_effort(folder / 'config.yaml')
             if effort:
                 thinking['effort'] = effort
             result['thinking'] = thinking

@@ -12,6 +12,12 @@ Nothing specific to one owner goes into the plugin: no agent names, agents bus, 
 - `tests/test_portable_install.py` copies the shipped package into an empty `HERMES_HOME` with another owner and checks that no forbidden name appears in the files or the API output. Keep that test green; add a word to its digest list rather than to plain text.
 - Exceptions: `LICENSE`, `plugin.yaml` `author` / `homepage`, and the README install line.
 
+## Rule: no restart, and one profile at a time
+
+- The plugin never restarts Hermes or the machine: boards do not show live conversations. It notifies; the owner restarts. A package test forbids the commands.
+- Sessions, events, indicators and drafts belong to the active profile. Take paths from `pilotage_config.data_dir` / `database` and stores from `pilotage_indicators.session_stores`; only `share_profiles: true` in the root's file widens them.
+- A request that carries a credential goes through `pilotage_urls.authenticated_open`, which refuses redirects.
+
 ## Conventions
 
 - **Project objective:** the project page reads the `## Objective` (or `## Objectif`) section of the project's main folder `README.md`: an optional vision paragraph, then the first paragraph or list item containing a digit as the measurable target. Without it the page shows « Objective to be defined ». Document any change to this parsing in the README.

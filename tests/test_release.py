@@ -334,7 +334,7 @@ def test_real_hermes_draft_release_version(tmp_path):
 
 def test_cli_stage_and_draft(tmp_path, monkeypatch):
     home = tmp_path / 'root' / 'profiles' / 'alex'
-    state = tmp_path / 'root' / 'plugin-data' / 'pilotage'
+    state = home / 'plugin-data' / 'pilotage'
     project, cli = Project(tmp_path), load_cli()
     ctx = SimpleNamespace(services=SimpleNamespace(profile_home=home))
     assert cli.release_stage(ctx, {'slug': 'example'}) == 'building'

@@ -11,7 +11,7 @@ from ruamel.yaml import YAML
 from ruamel.yaml.error import YAMLError
 
 DEFAULTS = {
-    'language': 'en', 'timezone': None,
+    'language': 'en', 'timezone': None, 'share_profiles': False,
     'goals': {'without_owner': None, 'autonomy': 97, 'correction': 10,
               'parallelism': 1.5, 'relaunch_minutes': 2, 'tokens_per_card': None},
     'queue': {'stale_hours': 2, 'auto': False,
@@ -70,12 +70,32 @@ def communications_dir(settings=None):
     return _override() or (Path(configured).expanduser() if configured else state_dir())
 
 
-def shared_dir(root=None):
-    """events.db and indicators.db: one folder for all profiles, since every profile's hooks write
-    there and one dashboard reads it."""
+def profile_name(at=None):
+    at = Path(at or home())
+    return 'default' if root_of(at) == at else at.name
+
+
+def _config_file(at):
+    return Path(os.environ.get('PILOTAGE_CONFIG') or Path(at) / 'pilotage.yaml').expanduser()
+
+
+def shares_profiles(at=None):
+    """One choice for the whole install: a profile must not open the others' data to itself."""
+    return _load(_config_file(root_of(at or home())))[0]['share_profiles']
+
+
+def data_dir(at=None):
+    """events.db, indicators.db and releases.json: the profile's own, the root's when profiles are shared."""
     if _override():
         return _override()
-    return root_of(root or home()) / 'plugin-data' / 'pilotage'
+    at = Path(at or home())
+    return (root_of(at) if shares_profiles(at) else at) / 'plugin-data' / 'pilotage'
+
+
+def database(name, at=None):
+    # A name of its own when not shared: the root's older files hold every profile's rows.
+    suffix = '' if shares_profiles(at) else f'-{profile_name(at)}'
+    return data_dir(at) / f'{name}{suffix}.db'
 
 
 def _merge(default, supplied, warnings, prefix=''):
@@ -153,17 +173,21 @@ def read_kanban(path=None):
 
 def load_config():
     """Settings and warnings, re-read only when the file changes (callers ask several hundred times per request)."""
-    path = Path(os.environ.get('PILOTAGE_CONFIG') or home() / 'pilotage.yaml').expanduser()
-    try:
-        stat = path.stat()
-        key = (str(path), stat.st_mtime_ns, stat.st_size)
-    except OSError:
-        key = (str(path), None, None)
-    if _cache.get('key') != key:
-        _cache.update(key=key, value=_read(path))
-    config, warnings = _cache['value']
+    config, warnings = _load(_config_file(home()))
     # The cached configuration is shared and read-only; warnings belong to the caller.
     return config, list(warnings)
+
+
+def _load(path):
+    try:
+        stat = path.stat()
+        key = (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        key = None
+    cached = _cache.get(path)
+    if cached is None or cached[0] != key:
+        cached = _cache[path] = (key, _read(path))
+    return cached[1]
 
 
 def _read(path):
@@ -176,6 +200,9 @@ def _read(path):
         raw = {}
         warnings.append('Unable to read configuration')
     config = _merge(DEFAULTS, raw if raw is not None else {}, warnings)
+    if (isinstance(raw, dict) and 'share_profiles' in raw and path.parent.parent.name == 'profiles'
+            and not os.environ.get('PILOTAGE_CONFIG')):
+        warnings.append("share_profiles: only read from the Hermes root's pilotage.yaml")
     if sys.platform == 'win32':
         if config['queue']['auto']:
             config['queue']['auto'] = False

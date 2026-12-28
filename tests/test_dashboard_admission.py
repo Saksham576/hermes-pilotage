@@ -26,8 +26,8 @@ def test_indicators_standalone_worker_writes_cache(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith('HERMES_KANBAN_')}
     env['HOME'] = str(tmp_path)
     env['HERMES_HOME'] = str(tmp_path / '.hermes')
-    subprocess.run([sys.executable, str(ROOT / 'dashboard/pilotage_indicators.py'), '--days', '7', '--root', str(tmp_path)], env=env, check=True, timeout=60)
-    db_path = tmp_path / 'plugin-data' / 'pilotage' / 'indicators.db'
+    subprocess.run([sys.executable, str(ROOT / 'dashboard/pilotage_indicators.py'), '--days', '7', '--home', str(tmp_path)], env=env, check=True, timeout=60)
+    db_path = tmp_path / 'plugin-data' / 'pilotage' / 'indicators-default.db'
     with sqlite3.connect(db_path) as db:
         assert db.execute('SELECT days FROM results').fetchone() == (7,)
 

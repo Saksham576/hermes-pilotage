@@ -70,7 +70,6 @@ sys.path.insert(0, str(_here))
 import pilotage_lock
 import pilotage_config
 from pilotage_config import load_config, queue_view, timezone_name, state_dir, communications_dir
-import pilotage_events
 import pilotage_indicators
 import pilotage_queue
 import pilotage_models
@@ -78,7 +77,7 @@ import pilotage_load
 import pilotage_block
 import pilotage_store
 import pilotage_release
-pilotage_config.host_home = pilotage_events._paths.host_home = get_hermes_home
+pilotage_config.host_home = get_hermes_home
 pilotage_config.host_data_dir = lambda: plugin_data_dir('pilotage')
 pilotage_indicators.store_path = lambda home: store_location(profile_scope(home=home))
 pilotage_block.boards_root = lambda: kb.boards_root()
@@ -150,6 +149,7 @@ def config_endpoint():
             'queue_view': queue_view(config_module.load_config_readonly() if 'config_module' in globals() else load_config_readonly()),
             'modules': {name: settings[name]['enabled'] for name in ('requests', 'products', 'communications')},
             'steward': settings['products']['strategy_assignee'] if settings['products']['enabled'] else None,
+            'share_profiles': pilotage_config.shares_profiles(),
             'warnings': warnings}
 
 OPEN = {'running', 'ready', 'todo', 'review', 'blocked', 'triage'}
@@ -353,7 +353,7 @@ def card_models_endpoint(cards: str = ''):
         parts = token.split(':')
         if len(parts) == 2:
             pairs.append(tuple(parts))
-    result = pilotage_models.read(pairs, ro, pilotage_events.root_path(), config())
+    result = pilotage_models.read(pairs, ro, pilotage_config.home(), config())
     return {'cards': {f'{board}:{task}': {key: value[key] for key in ('models', 'unmeasured', 'thinking') if key in value}
                       for (board, task), value in result.items()}}
 
@@ -366,7 +366,7 @@ def card_endpoint(board: str, task_id: str):
     detail = native_kanban().get_task(task_id, board=board, run_state_type=None, run_state_name=None)
     for key in ('task', 'links', 'link_tasks', 'child_results'):
         result[key] = detail[key]
-    result.update(pilotage_models.read([(board, task_id)], ro, pilotage_events.root_path(), config()).get(
+    result.update(pilotage_models.read([(board, task_id)], ro, pilotage_config.home(), config()).get(
         (board, task_id), {'models': [], 'unmeasured': 0, 'runs': []}))
     return result
 
@@ -873,7 +873,7 @@ _release_start = RLock()  # a second Publish click waits until the first one say
 
 
 def release_dir():
-    return pilotage_config.shared_dir()
+    return pilotage_config.data_dir()
 
 
 def release_refused(exc):
@@ -932,8 +932,7 @@ def release_view(slug, folder):
 
 def release_card(p, state, sha, branch, stable, number, remark=None):
     """The card asking an agent to write the milestone; `number` grows with every card of the project."""
-    folder, home = primary_folder(p), Path(get_hermes_home())
-    profile = home.name if home.parent.name == 'profiles' else 'default'
+    folder, profile = primary_folder(p), pilotage_config.profile_name(get_hermes_home())
     base = pilotage_release.released(state, stable)
     values = dict(folder=folder, sha=sha[:12], branch=branch, slug=p.slug, profile=profile,
                   base=base[:12] if base else '', range=f'{base[:12]}..{sha[:12]}' if base else f'-30 {sha[:12]}')
@@ -952,7 +951,9 @@ def release_card(p, state, sha, branch, stable, number, remark=None):
         tid = kb.create_task(conn, title=_tr('release_card_title', name=p.name), body='\n\n'.join(parts), assignee=assignee,
                              triage=not assignee, created_by=config()['owner']['name'],
                              workspace_kind='worktree' if worktree else None, workspace_path=worktree,
-                             board=board, project_id=p.id, idempotency_key=f'pilotage-release:{p.slug}:{sha}:{number}')
+                             board=board, project_id=p.id, idempotency_key=f'pilotage-release:{p.slug}:{sha}:{number}'
+                             # Boards are shared, milestone drafts may not be: never adopt another profile's card.
+                             + ('' if profile == 'default' else f':{profile}'))
     return {'board': board, 'task_id': tid}
 
 

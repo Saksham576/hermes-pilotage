@@ -8,11 +8,6 @@ import time
 from pathlib import Path
 
 
-def root_path():
-    """The Hermes root: it holds the default profile's sessions and every named profile's."""
-    return _paths.root_of(_paths.home())
-
-
 def _config_module():
     # Loaded by path: this file runs as a package member, from the dashboard folder or on its own.
     spec = importlib.util.spec_from_file_location('pilotage_events_config', Path(__file__).with_name('pilotage_config.py'))
@@ -24,13 +19,8 @@ def _config_module():
 _paths = _config_module()
 
 
-def data_dir(root=None):
-    """The folder shared by all profiles (see pilotage_config.shared_dir)."""
-    return _paths.shared_dir(root)
-
-
-def connect(root=None):
-    path = data_dir(root) / 'events.db'
+def connect(home=None):
+    path = _paths.database('events', home)
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=0.1)
     db.execute('PRAGMA journal_mode=WAL')
@@ -42,8 +32,8 @@ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT);''')
 
 
 class EventRecorder:
-    def __init__(self, root=None):
-        self.root = root
+    def __init__(self, home=None):
+        self.home = home
         self.queue = queue.Queue(maxsize=4096)
         self.thread = threading.Thread(target=self._worker, daemon=True, name='pilotage-events')
         self.thread.start()
@@ -72,18 +62,22 @@ class EventRecorder:
         self.thread.join(timeout=5)  # the last events of a session are written before it ends
 
     def _worker(self):
-        db = None
+        db = path = None
         while True:
             kind, p = self.queue.get()
             try:
                 if kind == 'stop':
                     break
-                if db is None:
-                    db = connect(self.root)
                 now = time.time()
-                if kind == 'start':
+                # The sharing setting can change while this process runs: follow its database.
+                current = _paths.database('events', self.home)
+                if db is None or current != path:
+                    if db:
+                        db.close()
+                        db = None
+                    db, path = connect(self.home), current
                     db.execute("INSERT OR IGNORE INTO meta VALUES ('recorded_since',?)", (str(now),))
-                elif kind == 'request' and p.get('request_id'):
+                if kind == 'request' and p.get('request_id'):
                     db.execute('INSERT OR IGNORE INTO waits(request_id,kind,session_id,requested_at,platform) VALUES (?,?,?,?,?)', (p['request_id'], p.get('kind'), p.get('session_id'), now, p.get('platform')))
                 elif kind == 'resolve' and p.get('request_id'):
                     db.execute('UPDATE waits SET resolved_at=?,outcome=? WHERE request_id=? AND resolved_at IS NULL', (now, p.get('outcome'), p['request_id']))
@@ -102,9 +96,9 @@ class EventRecorder:
             db.close()
 
 
-def import_events(source, root=None):
+def import_events(source, home=None):
     """Import a read-only database, preserving existing events and earliest coverage."""
-    with sqlite3.connect(Path(source).resolve().as_uri() + '?mode=ro', uri=True) as src, connect(root) as dst:
+    with sqlite3.connect(Path(source).resolve().as_uri() + '?mode=ro', uri=True) as src, connect(home) as dst:
         tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         times = [time.time()]
         if 'meta' in tables:

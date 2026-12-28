@@ -95,7 +95,7 @@ assert len(output) == 1 and 'Kanban pause active' in output[0], output
 assert manager.invoke_hook('transform_terminal_output', command='echo ok', output='ok') == []
 recorder, = (t for t in threading.enumerate() if t.name == 'pilotage-events')
 assert manager.unload('pilotage') and not recorder.is_alive()
-with sqlite3.connect(data / 'events.db') as db:
+with sqlite3.connect(data / 'events-default.db') as db:
     assert db.execute('select request_id, outcome from waits').fetchall() == [('r', 'ok')]
     assert db.execute('select pattern_key, choice from approvals').fetchall() == [('p', 'allow')]
     assert 'private' not in '\\n'.join(db.iterdump())

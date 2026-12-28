@@ -46,9 +46,9 @@ def test_roots_match_hermes(tmp_path, monkeypatch):
     for home in (tmp_path / '.hermes', tmp_path / '.hermes/profiles/alex', tmp_path / 'custom'):
         expected = get_default_hermes_root(home=home)
         assert config.root_of(home) == expected
-        assert config.shared_dir(home) == expected / 'plugin-data' / 'pilotage'
+        assert config.data_dir(home) == home / 'plugin-data' / 'pilotage'
         monkeypatch.setenv('HERMES_HOME', f'  {home}  ')
-        assert config.shared_dir() == expected / 'plugin-data' / 'pilotage'
+        assert config.data_dir() == home / 'plugin-data' / 'pilotage'
 
 
 def test_queue_view_reads_supplied_settings_without_host_access():
