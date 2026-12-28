@@ -91,6 +91,8 @@ A failed read is distinguished from an empty result: the project objective offer
 
 A milestone is what you choose to hand to your testers: a version tag, a changelog and the `stable` branch moved to it. It needs a project folder that is a Git repository with an `origin` remote, and a [`release.test`](configuration.md#milestone-tests) command in that repository; With testers is refused without them. For a site, publishing also puts the tagged version online: see [Sites](#sites).
 
+When `origin` is a public GitHub or GitLab remote, the displayed stable and main values link to their corresponding commits; other remotes stay as plain text. Published notes render the same basic rich text as card bodies, with safe HTTP(S) links.
+
 **Stages.** Every project starts in **Building**: nothing changes and no Git command runs. In **With testers**, the project page shows the version on `stable`, the one on the default branch and what you can do. Going back to Building closes the milestone in progress (undo brings it back); `stable`, tags and history stay as they are. The stage cannot change while a publication runs.
 
 **Release notes language.** Next to the stage, **Release notes: Français | English | Deutsch** sets the language of the changelog for that project, applied at once. Without a choice it is `language` from `pilotage.yaml`; the list of things to try always stays in that language. The next card, including the one filed by **Not yet**, asks for it; a milestone already waiting is not rewritten, and publishing never translates: the text you read is the text published.

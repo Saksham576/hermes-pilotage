@@ -110,6 +110,21 @@ def refused(call, key):
     return caught.value
 
 
+@pytest.mark.parametrize(('remote', 'base'), [
+    ('git@github.com:Example/drive.git', 'https://github.com/Example/drive/commit/'),
+    ('https://github.com/Other/project', 'https://github.com/Other/project/commit/'),
+    ('ssh://git@gitlab.com/group/sub/project.git', 'https://gitlab.com/group/sub/project/-/commit/'),
+    ('/local/repo.git', None), ('https://example.com/group/project.git', None),
+    ('javascript://github.com/group/project', None), ('https://user:token@github.com/group/project', None),
+    ('https://github.com/../project', None), ('', None),
+])
+def test_commit_links_use_known_remote_and_exact_commits(monkeypatch, remote, base):
+    monkeypatch.setattr(release, 'git', lambda *args, **kwargs: remote)
+    main, stable = 'a' * 40, 'b' * 40
+    assert release.commit_links(None, main, stable) == ((base + main, base + stable) if base else (None, None))
+    assert release.commit_links(None, 'bad', None) == (None, None)
+
+
 def test_publish_tags_moves_stable_and_records_history(project):
     project.testers()
     sha = project.commit('0.1.0')
@@ -567,9 +582,22 @@ def test_api_prepare_invalid_named_version_file_returns_error(api):
     assert not cards()
 
 
+def test_api_commit_links(api, monkeypatch):
+    api.post('stage', {'stage': 'testers'})
+    sha = api.project.commit('0.2.0')
+    api.project.released(sha)
+    backend = sys.modules['pilotage_test_api'].pilotage_release
+    original = backend.git
+    def git(folder, *args, **kwargs):
+        return 'git@github.com:Example/drive.git' if args == ('remote', 'get-url', 'origin') else original(folder, *args, **kwargs)
+    monkeypatch.setattr(backend, 'git', git)
+    view = api.view()
+    assert view['stable_url'] == view['main_url'] == f'https://github.com/Example/drive/commit/{sha}'
+
+
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
-    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'stable': None, 'news': True,
+    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
                     'pending': None, 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
     pending = api.post('prepare')['pending']

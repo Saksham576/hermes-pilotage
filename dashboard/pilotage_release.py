@@ -143,6 +143,16 @@ def git(folder, *args, **kwargs):
     return _run(['git', *args], folder, **kwargs)
 
 
+def commit_links(folder, main, stable):
+    remote = git(folder, 'remote', 'get-url', 'origin', check=False) or ''
+    # shortcut: only public GitHub and GitLab URL layouts are known; add other hosts when identified.
+    match = re.fullmatch(r'(?:https://|ssh://git@|git@)(github\.com|gitlab\.com)(?:/|:)([A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+)', remote.removesuffix('.git'))
+    if not match or any(part in ('.', '..') for part in match[2].split('/')):
+        return None, None
+    base = f'https://{match[1]}/{match[2]}' + ('/-/commit/' if match[1] == 'gitlab.com' else '/commit/')
+    return tuple(base + sha if isinstance(sha, str) and re.fullmatch(r'[0-9a-f]{40,64}', sha) else None for sha in (main, stable))
+
+
 def fetch(folder, online=True, deliverable=None):
     """Default branch, its head and origin/stable; `online=False` reads what the last fetch left."""
     try:
