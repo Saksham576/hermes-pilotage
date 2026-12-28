@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.75.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.76.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -5386,7 +5386,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       back_error && !running && h('div',{role:'alert',className:'release-back-error'},h('p',{className:'release-error'},text(t('siteBackError',back_error) + ' ' + (back_error.error || ''))),back_error.detail && h('details',null,h('summary',null,t('relDetail')),h('pre',null,back_error.detail))),
       status === 'drafting' && !view.error && h('div',{className:'release-drafting-indicator','aria-hidden':true},h('i')),
       ...top, !view.error && track,
-      !view.error && unpublished.length > 0 && h('div',{className:'release-unpublished'},h('h3',null,t('relUnpublished'), ' (', unpublished.length, ')'),h('ul',null,...unpublished.map((title,i) => h('li',{key:i},text(title))))),
+      !view.error && unpublished.length > 0 && h('div',{className:'release-unpublished'},h('h3',null,t('relUnpublished'), ' (', unpublished.length, ')'),h('ul',null,...unpublished.map((title,i) => h('li',{key:i},text(title),view.unpublished_tickets?.[i] && h(CopyButton,{value:view.unpublished_tickets[i],cls:'card-id',title:t('copy',{value:view.unpublished_tickets[i]})}))))),
       site && h('div',{className:'release-links'},...[['url','sitePublic'],['preview_url','sitePreview']].filter(([key]) => webUrl(site[key])).map(([key,label]) => h('a',{key,className:'btn',href:site[key],target:'_blank',rel:'noopener'},t(label)))),
       drift && !running && (status !== 'failed' || asking || view.error) && h('p',{role:'alert',className:'release-error'},text(drift)),
       body, failure && h('p',{role:'alert',className:'release-error'},text(failure)),

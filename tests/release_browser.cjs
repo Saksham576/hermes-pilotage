@@ -16,7 +16,7 @@ const ready = {language:'fr',status:'ready',sha:'abc123',version:'3.60',changelo
 const base = {language:'fr',stage:'testers',error:null,branch:'main',main:'3.60',stable:'3.55',news:true,pending:ready,previous:null,published:null,back:null};
 window.states = (tests,release,stable) => [{key:'tests',state:tests},{key:'release',state:release},{key:'stable',state:stable}];
 window.views = {atlas:structuredClone(base), borealis:{...structuredClone(base),pending:null,news:false,main:'1.0',stable:'1.0'}};
-if (location.search) Object.assign(window.views.atlas,{pending:null,news:true,unpublished:['Add search','Fix display'],published:{version:'3.55',changelog:'- Published note',at:0}});
+if (location.search) Object.assign(window.views.atlas,{pending:null,news:true,unpublished:['Add search','Fix display'],unpublished_tickets:['t_abcdef12',null],published:{version:'3.55',changelog:'- Published note',at:0}});
 window.testers = new Set(['atlas','borealis']); window.shut = {}; window.calls = []; window.posts = []; window.fail = false;
 const project = slug => ({slug,name:slug[0].toUpperCase()+slug.slice(1),status:'avance',frise:[],en_cours:[],attend:slug==='atlas'?[{me:true,task_id:'t_ask',board:'default'}]:[],changes:{total:0}});
 const names = ['atlas','borealis','cedar'];
@@ -87,7 +87,14 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     for (const [lang,label] of [['fr','Pas encore publié'],['en','Not yet published'],['de','Noch nicht veröffentlicht']]) {
       await page.goto('http://pilotage.test/?lang=' + lang + '#/pilotage?project=atlas');
       await block.getByText(label, {exact:false}).waitFor();
-      assert.deepEqual(await block.locator('.release-unpublished li').allTextContents(), ['Add search','Fix display']);
+      const rows = block.locator('.release-unpublished li');
+      assert.equal(await rows.nth(0).getByRole('button').count(), 1);
+      assert.equal(await rows.nth(1).getByRole('button').count(), 0);
+      assert((await rows.nth(0).getByRole('button').getAttribute('aria-label')).includes('t_abcdef12'));
+      assert.equal(await rows.nth(0).locator('button span').evaluate(e => getComputedStyle(e).clipPath), 'inset(50%)');
+      await page.evaluate(() => { window.copiedText = null; Object.defineProperty(window, 'isSecureContext', {configurable:true,value:true}); Object.defineProperty(navigator, 'clipboard', {configurable:true,value:{writeText: async value => window.copiedText = value}}); });
+      await rows.nth(0).getByRole('button').click();
+      await page.waitForFunction(() => window.copiedText === 't_abcdef12');
       assert((await block.locator('.release-unpublished').innerText()).includes('2'));
       await fits();
       const details = block.locator('details:has(.release-published)');

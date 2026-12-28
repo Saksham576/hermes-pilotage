@@ -166,6 +166,44 @@ def unpublished(folder, stable, head, deliverable=None):
     return [title for title in git(folder, *args).splitlines() if not re.match(r'^\s*wip\b', title, re.I)]
 
 
+def unpublished_tickets(folder, stable, head, project, deliverable=None):
+    if not stable:
+        return []
+    args = ['log', '--no-merges', '--format=%H%x00%s', f'{stable}..{head}']
+    if deliverable is not None:
+        path = release_config(folder, head, deliverable).get('version_file')
+        if path is not None:
+            if not isinstance(path, str) or not re.fullmatch(r'[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*/VERSION', path):
+                raise ValueError('invalid version_file')
+            args.extend(['--', str(Path(path).parent)])
+    commits = [line.split('\0', 1) for line in git(folder, *args).splitlines()]
+    commits = [(sha, title) for sha, title in commits if not re.match(r'^\s*wip\b', title, re.I)]
+    mainline = set(git(folder, 'rev-list', '--first-parent', head, '^' + stable).splitlines())
+    matches = {sha: set() for sha, _ in commits}
+    refs = git(folder, 'for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes/origin').splitlines()
+    for ref in refs:
+        name = ref.removeprefix('refs/heads/').removeprefix('refs/remotes/origin/')
+        match = re.fullmatch(r'[^/]+/(t_[0-9a-f]{8})-.+', name)
+        if not match:
+            continue
+        for sha in git(folder, 'rev-list', '--first-parent', ref, '^' + stable).splitlines():
+            if sha in mainline:
+                break
+            if sha in matches:
+                matches[sha].add(match[1])
+    merges = git(folder, 'log', '--merges', '--format=%P%x00%s', f'{stable}..{head}').splitlines()
+    for merge in merges:
+        parents, title = merge.split('\0', 1)
+        parents = parents.split()
+        match = re.fullmatch(r"Merge (?:branch '|remote-tracking branch 'origin/)([^/\s']+/(t_[0-9a-f]{8})-[^\s']+)'(?: into [^\s]+)?", title)
+        if not match or len(parents) != 2 or git(folder, 'check-ref-format', 'refs/heads/' + match[1], check=False) is None:
+            continue
+        for sha in git(folder, 'rev-list', '--first-parent', parents[1], '^' + parents[0], '^' + stable).splitlines():
+            if sha in matches:
+                matches[sha].add(match[2])
+    return [next(iter(matches[sha])) if len(matches[sha]) == 1 else None for sha, _ in commits]
+
+
 def fetch(folder, online=True, deliverable=None):
     """Default branch, its head and origin/stable; `online=False` reads what the last fetch left."""
     try:

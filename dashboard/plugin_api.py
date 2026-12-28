@@ -916,6 +916,7 @@ def release_view(slug, folder, deliverable=None):
         main_url, stable_url = pilotage_release.commit_links(folder, sha, stable)
         base = pilotage_release.released(state, stable)
         view['unpublished'] = pilotage_release.unpublished(folder, stable, sha, deliverable)
+        view['unpublished_tickets'] = pilotage_release.unpublished_tickets(folder, stable, sha, slug, deliverable)
         view.update(branch=branch, main=pilotage_release.version_at(folder, sha, deliverable) or sha[:7], main_url=main_url, stable_url=stable_url,
                     news=not base or pilotage_release.tree(folder, sha) != pilotage_release.tree(folder, base))
         if stable or (history and stable == state.get('stable_commit')):
