@@ -880,19 +880,24 @@ def release_refused(exc):
     return HTTPException(409, pilotage_release.message(exc.key, config()['language'], **exc.params))
 
 
+def notes_language(state):
+    """Language of the changelog written for testers: the project's choice, else the settings."""
+    return state.get('language') or config()['language']
+
+
 def release_view(slug, folder):
     state = pilotage_release.read(release_dir(), slug)
     if state['stage'] != 'testers':
         return {'stage': 'building'}
     pending, history, last = state.get('pending'), state['history'], state.get('last') or {}
-    view = {'stage': 'testers', 'error': None, 'branch': None, 'main': None, 'stable': None, 'news': False, 'pending': None,
+    view = {'stage': 'testers', 'language': notes_language(state), 'error': None, 'branch': None, 'main': None, 'stable': None, 'news': False, 'pending': None,
             'previous': history[-2]['version'] if len(history) > 1 else None,
             'published': {k: history[-1][k] for k in ('version', 'changelog', 'at')} if last.get('kind') == 'published' else None,
             'back': {'from': last['from'], 'to': last['to']} if last.get('kind') == 'back' else None}
     if pending:
         steps = pending.get('steps') or {}
         view['pending'] = {**{k: pending.get(k) for k in ('status', 'sha', 'version', 'changelog', 'card', 'detail', 'remark')},
-                           'tries': pending.get('tries') or [],
+                           'language': pending.get('language') or config()['language'], 'tries': pending.get('tries') or [],
                            'steps': [{'key': k, 'state': steps.get(k, 'waiting')} for k in pilotage_release.steps(state)],
                            'error': pilotage_release.message(pending['error'], config()['language'], **(pending.get('error_args') or {})) if pending.get('error') else None}
     returning = state.get('returning')
@@ -932,7 +937,7 @@ def release_card(p, state, sha, branch, stable, number, remark=None):
     base = pilotage_release.released(state, stable)
     values = dict(folder=folder, sha=sha[:12], branch=branch, slug=p.slug, profile=profile,
                   base=base[:12] if base else '', range=f'{base[:12]}..{sha[:12]}' if base else f'-30 {sha[:12]}')
-    parts = [_tr('release_card_body', **values)]
+    parts = [_tr('release_card_body', log_language=_tr('release_language_' + notes_language(state)), **values)]
     if base:
         parts.append(_tr('release_card_base', **values))
     if state.get('site') is not None:
@@ -954,6 +959,10 @@ def release_card(p, state, sha, branch, stable, number, remark=None):
 class ReleaseStage(BaseModel):
     stage: Literal['building', 'testers']
     restore: bool = False
+
+
+class ReleaseLanguage(BaseModel):
+    language: Literal['fr', 'en']
 
 
 class ReleasePublish(BaseModel):
@@ -988,6 +997,13 @@ def release_stage(slug: str, b: ReleaseStage):
     return release_view(slug, folder)
 
 
+@router.post('/projects/{slug}/release/language')
+def release_language(slug: str, b: ReleaseLanguage):
+    folder = primary_folder(project_ro(slug))
+    pilotage_release.update(release_dir(), slug, lambda s: s.update(language=b.language))
+    return release_view(slug, folder)
+
+
 @router.post('/projects/{slug}/release/prepare')
 def release_prepare(slug: str):
     p = project_ro(slug)
@@ -1006,7 +1022,7 @@ def release_prepare(slug: str):
                         raise HTTPException(409, _tr('release_nothing_new'))
                     number = state.get('round', 0) + 1
                     pending = {'status': 'drafting', 'sha': sha, 'version': pilotage_release.version_at(folder, sha),
-                               'changelog': '', 'tries': [], 'remark': None,
+                               'changelog': '', 'tries': [], 'remark': None, 'language': notes_language(state),
                                'card': release_card(p, state, sha, branch, stable, number)}
                     pilotage_release.update(directory, slug, lambda s: s.update(folder=folder, round=number, pending=pending))
         except pilotage_release.ReleaseError as exc:
@@ -1032,7 +1048,7 @@ def release_revise(slug: str, b: ReleaseRevise):
             card = release_card(p, state, pending['sha'], branch, stable, number, remark)
             def change(s):
                 s.update(folder=folder, round=number)
-                s['pending'].update(status='drafting', remark=remark, card=card, steps={}, error=None, error_args={}, detail=None)
+                s['pending'].update(status='drafting', remark=remark, card=card, language=notes_language(state), steps={}, error=None, error_args={}, detail=None)
             pilotage_release.update(directory, slug, change)
     except pilotage_release.ReleaseError as exc:
         raise release_refused(exc)
