@@ -359,10 +359,14 @@
   function usageDetail(figure) {
     if (Array.isArray(figure.events)) return figure.events.length ? figure.events.map(e => {
       const words = usageWords[config.language === 'fr' ? 'fr' : 'en'];
-      return h('span',{className:'usage-item',key:e.event},h('b',null,e.week),' ',text(Object.hasOwn(words,e.event) ? words[e.event][plural(e.week) === 'One' ? 0 : 1] : e.event),h('small',null,t('before'),' ',e.before));
+      return h('span',{className:'usage-item',key:e.code != null ? 'code:' + e.code : 'event:' + e.event},h('b',null,e.week),' ',text(e.code != null ? e.label : Object.hasOwn(words,e.event) ? words[e.event][plural(e.week) === 'One' ? 0 : 1] : e.event),h('small',null,t('before'),' ',e.before));
     }) : t('usageNone');
     const about = figure.about || {};
     return [text(about.counts || t('definitionMissing')), ' · ', text(t('usageSource',{source:about.source || '—'}))];
+  }
+  function UsageSummary({values}) {
+    const useCases = ((values.actions || {}).events || []).filter(e => e.code != null && e.week > 0);
+    return useCases.length > 0 ? h('div',{className:'pp-usage'},text(useCases.map(e => e.week + ' ' + e.label).join(' · '))) : null;
   }
   function Kpis({values}) {
     const metrics = [['visites',t('visits')],['actions',t('actions')],['inscrits',t('signups')],['prospects',t('prospects')],['retours',t('feedback')]];
@@ -372,7 +376,7 @@
     const [data,setData]=useState(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
     const load=useCallback(async()=>{setBusy(true);try {setData(await SDK.fetchJSON(API+'products'));setError('');} catch(e){setError(readError(e));} finally {setBusy(false);}},[]);
     useEffect(()=>{load();},[load]);
-    return h('section',{className:'section pp-section'},h('div',{className:'section-head'},h('h2',null,t('webPublicProducts')),button(t('refresh'),load,'btn',busy)),h('p',{className:'pp-caption'},t('webLast7')),busy && !data ? h('p',null,t('webReadingFigures')) : error ? h('p',{role:'alert'},text(error)) : data && h('div',{className:'pp-list'},...data.products.map(p=>h('article',{className:'pp-row',key:p.slug},h('div',null,h('button',{type:'button',className:'pp-name',onClick:()=>{location.hash='#projet/'+encodeURIComponent(p.slug);}},text(p.name)),h('div',null,h(Mode,{mode:p.mode}))),h(Kpis,{values:p.kpis}),p.objective && h('p',{className:'pp-objective',title:p.objective},text(p.objective))))));
+    return h('section',{className:'section pp-section'},h('div',{className:'section-head'},h('h2',null,t('webPublicProducts')),button(t('refresh'),load,'btn',busy)),h('p',{className:'pp-caption'},t('webLast7')),busy && !data ? h('p',null,t('webReadingFigures')) : error ? h('p',{role:'alert'},text(error)) : data && h('div',{className:'pp-list'},...data.products.map(p=>h('article',{className:'pp-row',key:p.slug},h('div',null,h('button',{type:'button',className:'pp-name',onClick:()=>{location.hash='#projet/'+encodeURIComponent(p.slug);}},text(p.name)),h('div',null,h(Mode,{mode:p.mode}))),h(Kpis,{values:p.kpis}),h(UsageSummary,{values:p.kpis}),p.objective && h('p',{className:'pp-objective',title:p.objective},text(p.objective))))));
   }
   function Mode({mode}) { return h('span',{className:'op-mode' + (mode ? '' : ' op-muted')},text(mode ? 'Mode '+mode.mode+' — '+mode.label : t('webNoMode'))); }
   function Aspect({item,slug,reload}) {
