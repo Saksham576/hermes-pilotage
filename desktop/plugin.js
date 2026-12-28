@@ -3735,6 +3735,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     }, [enabled, stamp, attempt]);
     return [count,error,() => setAttempt(n => n+1)];
   }
+  function RackTitle() {
+    return h('h1',null,'Pilotage',h('span',{className:'rack-version'},'v' + VERSION));
+  }
   function Rack({data, updating, selected, onSelect, counts, narrow, doneDays, onDoneDays, visit, onSeen, onlyChanged, onOnlyChanged, indicators}) {
     const box = useRef(null);
     useEffect(() => { const runs = enter(box.current ? box.current.querySelectorAll('.strip') : [], 0.03); return () => runs && runs.forEach(r => r.cancel()); }, []);
@@ -3750,9 +3753,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const lists = [['trier',t('rackSort'),data.a_trier.length,'triage'],['hors',t('rackUnassigned'),data.hors_projet.length,'out'],['cote',t('rackParked'),parked.length,'scheduled']];
     const [comTodo,comError,retryCom] = useComTodo(config.modules.communications, data.generated_at);
     return h('nav',{className:'rack',ref:box,'aria-label':t('rackProjects')},
-      h('header',{className:'rack-header'},h('h1',null,'Pilotage'),
+      h('header',{className:'rack-header'},h('div',{className:'rack-heading'},h(RackTitle),
+        h('div',{className:'rack-time'},t('rackAsOf',{time:(dayDistance(new Date(data.generated_at * 1000)) ? fmt(new Date(data.generated_at * 1000),{day:'numeric',month:'short'}) + ' ' : '') + formatTime(new Date(data.generated_at * 1000))}),updating && loadingBox(t('rackUpdating'),'rack-updating',sk('44px','sk-title')))),
         h('button',{type:'button',className:'rack-search',title:t('searchTitle',{keys:SEARCH_KEYS()}),onClick:openSearch},icon('search'),h('span',null,t('searchButton')),h('kbd',null,SEARCH_KEYS())),
-        h('div',null,'v' + VERSION + ' · ' + t('rackAsOf',{time:(dayDistance(new Date(data.generated_at * 1000)) ? fmt(new Date(data.generated_at * 1000),{day:'numeric',month:'short'}) + ' ' : '') + formatTime(new Date(data.generated_at * 1000))}),updating && loadingBox(t('rackUpdating'),'rack-updating',sk('44px','sk-title'))),
         h(VisitLine,{data,visit,onSeen}),
         (config.warnings || []).length ? h('p',{className:'config-warnings',role:'note'},t('configWarnings') + ' ' + config.warnings.join(' · ')) : null),
       h('button',{type:'button',className:'strip strip-home','aria-current':!selected && !narrow ? 'page' : undefined,onClick:() => onSelect(narrow ? '#ensemble' : '')},
@@ -5394,7 +5397,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   }
   // First paint: the rack and the pane drawn in dither, no waiting text.
   function RackSkeleton() {
-    return h('nav',{className:'rack rack-skeleton','aria-busy':true,'aria-label':t('sheetLoading'),role:'status'},h('header',{className:'rack-header'},h('h1',null,'Pilotage'),sk('100%','rack-search-sk'),sk('50%')),
+    return h('nav',{className:'rack rack-skeleton','aria-busy':true,'aria-label':t('sheetLoading'),role:'status'},h('header',{className:'rack-header'},h('div',{className:'rack-heading'},h(RackTitle),sk('70px')),sk('100%','rack-search-sk')),
       h('div',{className:'strip-home'},sk('45%','sk-title'),h('div',{className:'rack-counts'},...[1,2,3,4].map(i=>h('span',{key:i},sk('32px','sk-title'),sk('42px'))))),
       h('div',{className:'rack-groups'},...[1,2,3,4,5,6].map(i => h('div',{key:i,className:'strip'},sk('28px','rack-logo-sk'),h('span',{className:'strip-text'},sk('120px'),sk('90px'),sk('140px'))))));
   }
@@ -5639,7 +5642,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       configError && h(ReadFailed,{what:t('configReadFailed'),retry:() => setConfigAttempt(n => n+1)}),
       error && data && h('p',{className:'stale',role:'alert'},text(error)),
       h('div',{className:'shell'},
-        data ? h(Rack,{data,updating:!fresh && !error,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}) : error ? h('nav',{className:'rack'},h('header',{className:'rack-header'},h('h1',null,'Pilotage'))) : h(RackSkeleton),
+        data ? h(Rack,{data,updating:!fresh && !error,selected:open ? sel : '',onSelect:select,counts,narrow,doneDays,onDoneDays:pickDoneDays,visit,onSeen:markSeen,onlyChanged,onOnlyChanged:pickOnlyChanged,indicators}) : error ? h('nav',{className:'rack'},h('header',{className:'rack-header'},h(RackTitle))) : h(RackSkeleton),
         h('main',{className:'pane',ref:pane},
           indOpen ? h(IndicatorsView,{indicators,error:indicatorError,retry:retryIndicators,days:metricDays,onDays:pickMetricDays,range,onRange:chooseRange,onUndo:undoRange,canUndo:rangeHistory.length>0,point,onPoint:choosePoint,onBack:() => select(''),onPick:common.onPick})
             : (asked && !slug && !fresh || list && !data) ? (error ? h(LoadError,{error,reload}) : asked ? h(ProjectSkeleton) : h(ListSkeleton))
@@ -5799,6 +5802,9 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 `;
   // 3.6: what changed since the last visit.
   const CSS_VISIT = `
+.pilotage .rack-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+.pilotage .rack-header .rack-version{display:inline-block;margin:0 0 0 8px;vertical-align:middle;padding:1px 6px;border:1px solid var(--line-strong);border-radius:6px;font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
+.pilotage .rack-time{margin-left:auto;color:var(--muted);font-size:12px}
 .pilotage .visit-line{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
 .pilotage .rack-header .rack-updating{display:inline;white-space:nowrap}
 .pilotage .deck-layout[aria-busy=true] .composer button.composer-send:not(.card-id){background:transparent;color:var(--muted)}

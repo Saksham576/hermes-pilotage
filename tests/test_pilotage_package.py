@@ -22,6 +22,14 @@ def test_queue_house_browser():
     subprocess.run(['node', str(PKG / 'tests/queue_house_browser.cjs')], check=True)
 
 
+def test_rack_header_browser():
+    import os, shutil, subprocess
+    import pytest
+    if not os.environ.get('REACT_ESM_DIR') or not (os.environ.get('NODE_PATH') or os.environ.get('PW_MODULE')) or not shutil.which('node'):
+        pytest.skip('set REACT_ESM_DIR and NODE_PATH or PW_MODULE to run the browser check')
+    subprocess.run(['node', str(PKG / 'tests/rack_header_browser.cjs')], check=True)
+
+
 def test_card_code_browser():
     import os, shutil, subprocess
     import pytest
