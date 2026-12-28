@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.69.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.69.3'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2867,7 +2867,12 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   const sk = (width, cls) => h('i',{className:'sk' + (cls ? ' ' + cls : ''),style:width ? {width} : null,'aria-hidden':true},h(Glint));
   const loadingBox = (label, cls, ...kids) => h('div',{className:cls,role:'status','aria-busy':true,'aria-label':label},...kids);
   // ctx.rest takes the path under /api/plugins/pilotage and an object body; it throws `Error("409: …")`.
-  const SDK = {fetchJSON: (url, opts) => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body), timeoutMs: opts.timeoutMs} : {})};
+  // Hermes mounts a plugin's API on its first request (first opening after it is switched on): the others
+  // sent meanwhile get a bare 404 « Not Found », never handled, so they are sent once more.
+  const SDK = {fetchJSON: (url, opts) => {
+    const send = () => rest(url.slice(API.length - 1), opts && opts.body ? {method: opts.method, body: JSON.parse(opts.body), timeoutMs: opts.timeoutMs} : {});
+    return send().catch(e => { if (!/\b404\b.*"Not Found"/.test(e && e.message)) throw e; return new Promise(done => setTimeout(done, 500)).then(send); });
+  }};
   const defaultConfig = () => ({language:'en', timezone:Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', owner:'user', queue_view:'Line', modules:{requests:false,products:false,communications:false}, steward:null, warnings:[]});
   function normalizeConfig(value) {
     const defaults = defaultConfig(), raw = value && typeof value === 'object' ? value : {};
@@ -3945,6 +3950,8 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             h('span',{className:'comms-moves'},move('up',prev),move('down',next))]), syncing && h('span',{className:'comms-sync',role:'status'},t('comSync')));
         }))));
   }
+  // A delivery with no project has no project page to open: its name is not a button.
+  const newsProject = (p, pick) => pick && p.slug ? h('button',{type:'button',className:'news-project',onClick:() => pick(p.slug)},projectName(p.name,p.slug)) : h('span',{className:'news-project'},projectName(p.name,p.slug));
   // Compact news never unfolds; the complete history is in the side panel.
   function Timeline({projects, onPick}) {
     const byDay = {};
@@ -3959,7 +3966,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       return h('div',{className:'timeline-day',key:day},
         h('h3',null,dayLabel(day).join(' · '),h('span',{className:'timeline-count'},d.items.length > 5 ? ' · ' + t('deliveries' + plural(d.items.length),{count:d.items.length}) : '')),
         ...d.items.slice(0, 5).map((i, n) => h('div',{className:'timeline-line',key:i.board + i.task_id + n},
-          onPick && h('button',{type:'button',className:'news-project',onClick:() => onPick(i.project.slug)},projectName(i.project.name,i.project.slug)),
+          onPick && newsProject(i.project,onPick),
           h('span',{className:'timeline-text',title:i.text},cardTitle(i, i.text)),
           cardId(i.board, i.task_id))));
     }));
@@ -4013,7 +4020,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
           h('div',{className:'history-date'},h('button',{type:'button',className:'btn','aria-label':t('historyPrevious'),disabled:busy || !result || !result.previous,onClick:()=>setDay(result.previous)},'←'),h('span',{'aria-live':'polite'},result && result.day ? fmt(new Date(result.day+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}) : busy && !error ? sk('160px') : '—'),h('button',{type:'button',className:'btn','aria-label':t('historyNext'),disabled:busy || !result || !result.next,onClick:()=>setDay(result.next)},'→'))),
         h('div',{className:'history-body'},error ? h('p',{role:'alert'},text(error)) : busy ? h(TimelineSkeleton,{rows:5,projects:true}) :
           result && !result.items.length ? h('p',{className:'none'},t('historyEmpty')) :
-          result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},h('button',{type:'button',className:'news-project',onClick:()=>{onPick(i.project.slug);close();}},projectName(i.project.name,i.project.slug)),h('span',{className:'timeline-text',title:i.text},cardTitle(i, i.text)),cardId(i.board,i.task_id)))))));
+          result && result.items.length > 0 && h('div',{className:'timeline-day'},...result.items.map((i,n)=>h('div',{className:'timeline-line',key:i.board+i.task_id+n},newsProject(i.project,slug=>{onPick(slug);close();}),h('span',{className:'timeline-text',title:i.text},cardTitle(i, i.text)),cardId(i.board,i.task_id)))))));
   }
   // The four figures above Waiting on you (/metrics, docs/pilotage.md):
   // each tile gives its value over the chosen window and a 14-day curve; a tap lists it by project.
@@ -4907,7 +4914,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       part === 'rest' ? null : queue,
       config.modules.products && h(Board,{products,loading,error:productError,onPick,onRefresh,parked}),
       h('section',{className:'section news-section'},h('h2',null,icon('readme','sec-ico'),t('overviewNews')),
-        data ? h(Timeline,{projects:data.projets.filter(p => !parked.some(x => x.slug === p.slug)),onPick}) : !error && h(TimelineSkeleton,{rows:5,projects:true}),data && button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
+        data ? h(Timeline,{projects:[...data.projets.filter(p => !parked.some(x => x.slug === p.slug)),{slug:'',name:t('rackUnassigned'),frise:data.hors_projet_frise}],onPick}) : !error && h(TimelineSkeleton,{rows:5,projects:true}),data && button(t('overviewHistory'),() => onHistory(''),'btn history-open')));
   }
   // Why a project link is off, when its pilotage.json has no note for it.
   // Everything about one project in one place: what waits for the owner, its figures, the work,
@@ -5634,7 +5641,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { const runs = enter(pane.current ? pane.current.children : []); return () => runs && runs.forEach(r => r.cancel()); }, [sel]);
     boardNames = data?.boards || {};
     projectSlugs = Object.fromEntries([...(data?.projects || []),...(data?.projets || []),...(data?.de_cote || [])].map(p => [p.name,p.slug]));
-    const today = data && dayKey(new Date(data.generated_at * 1000)), delivered = data ? data.projets.reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0) : 0;
+    const today = data && dayKey(new Date(data.generated_at * 1000)), delivered = data ? [...data.projets,{frise:data.hors_projet_frise}].reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0) : 0;
     const counts = data ? [[data.a_toi.length,t('countWaiting')],[data.counts ? data.counts.running : data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('rackRunningOther')],...(data.counts && data.counts.review ? [[data.counts.review,t('rackReviewOther')]] : []),[delivered,t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countSort')]] : [];
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = data && asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';

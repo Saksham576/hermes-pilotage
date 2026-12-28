@@ -574,6 +574,32 @@ def test_overview_recent_frise_preserves_full_history(env):
     assert [i['text'] for i in client.get('/history?day=' + old).json()['items']] == ['Delivery 3']
 
 
+def test_delivery_without_a_project_is_news_and_history(env):
+    # A fresh install has no project: its first delivered card still shows.
+    client, pid = env
+    with projects_db.connect_closing() as conn:
+        projects_db.delete_project(conn, pid)
+    now = int(time.time())
+    tid = create(title='First card', assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now, tid))
+        conn.execute("INSERT INTO task_runs(task_id,profile,status,started_at,ended_at,summary) VALUES(?,?,?,?,?,?)", (tid,'builder','done',now,now,'Le site est en ligne.'))
+    day = client.get('/overview').json()['hors_projet_frise'][0]
+    assert [(i['task_id'], i['text']) for i in day['items']] == [(tid, 'Le site est en ligne.')]
+    items = client.get('/history').json()['items']
+    assert [(i['task_id'], i['text'], i['project']) for i in items] == [(tid, 'Le site est en ligne.', {'slug': '', 'name': 'Hors projet'})]
+
+
+def test_history_project_filter_leaves_out_cards_without_a_project(env):
+    client, pid = env
+    with kbc.connect_closing(board='default') as conn:
+        for title, project in [('In project', pid), ('Loose', None)]:
+            tid = kb.create_task(conn, title=title, project_id=project, assignee='builder')
+            conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (int(time.time()), tid))
+    assert len(client.get('/history').json()['items']) == 2
+    assert [i['text'] for i in client.get('/history?project=recipe-box').json()['items']] == ['In project']
+
+
 def test_frise_keeps_every_delivery_of_a_day(env):
     # « Dernières nouvelles » unfolds a day on the page: the API sends all its deliveries.
     client, pid = env

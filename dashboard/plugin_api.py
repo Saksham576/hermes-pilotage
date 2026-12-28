@@ -472,7 +472,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
                 for p in projects if milestones.get(p.slug, {}).get('stage') == 'testers'}
     groups = {p.id: [] for p in projects}
     aside_waiting = {}
-    asks, triage, unassigned, boards = [], [], [], {}
+    asks, triage, unassigned, loose, boards = [], [], [], [], {}
     counts = {'running': 0, 'review': 0}  # every board, as the queue counts them: agents at work, and cards in review apart
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
@@ -499,6 +499,8 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
                 groups[p.id].append(item)
             elif t.status in OPEN:
                 unassigned.append({'board': slug, 'task_id': t.id, 'title': readable(t.title), 'status': t.status})
+            elif t.status == 'done':
+                loose.append(item)
             pname = p.name if p else _tr('no_project')
             if p and p.id in aside:
                 if is_me(t):
@@ -544,7 +546,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
             (big if big and big[-1][1]['id'] == p.id else others)[-1][1]['changes'] = changes(items, last_visit)
     big.sort(key=lambda pair: ({'toi':0,'avance':1,'rien':2}[pair[1]['status']], -pair[0]))
     others.sort(key=lambda pair: -pair[0])
-    return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'counts':counts, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'releases':releases, 'boards':boards, 'profiles':list_profile_names(),
+    return {'generated_at':now, 'version':deployed_version(), 'done_days':done_days, 'counts':counts, 'a_toi':asks, 'a_trier':triage, 'projets':[p for _,p in big], 'autres':[p for _,p in others], 'hors_projet':unassigned, 'hors_projet_frise':frise(loose, yesterday_start), 'releases':releases, 'boards':boards, 'profiles':list_profile_names(),
             'projects':sorted(({'id':p.id, 'slug':p.slug, 'name':p.name, 'path':primary_folder(p), 'logo':logos.get(p.id, {}).get('v')} for p in projects), key=lambda p: norm(p['name'])),
             'de_cote':sorted(({'slug':p.slug, 'name':p.name, 'until':aside[p.id]['until'], 'since':aside[p.id]['since'], 'attend':aside_waiting.get(p.id, 0)}
                               for p in projects if p.id in aside), key=lambda p: norm(p['name']))}
@@ -712,8 +714,8 @@ def indicators(days: Annotated[int, Query(ge=1, le=30)] = 7, start_date: str | N
 
 
 def history_items(projects, selected=None):
-    """Read mapped deliveries from every active board, including parked projects.
-    `selected`: project ids to keep (None keeps every project)."""
+    """Read deliveries from every active board, including parked projects and cards with no project.
+    `selected`: project ids to keep (None keeps every delivery)."""
     items = []
     for board in kb.list_boards(include_archived=False):
         slug_ = board['slug']
@@ -721,15 +723,16 @@ def history_items(projects, selected=None):
         if not path.exists():
             continue
         with closing(ro(path)) as conn:
-            done = [(t, m) for t in kb.list_tasks(conn, include_archived=False)
-                    if t.status == 'done' and t.completed_at and (m := mapping(t, slug_, projects))
-                    and (selected is None or m.id in selected)]
+            done = [(t, mapping(t, slug_, projects)) for t in kb.list_tasks(conn, include_archived=False)
+                    if t.status == 'done' and t.completed_at]
+            if selected is not None:
+                done = [(t, p) for t, p in done if p and p.id in selected]
             summaries = kb.latest_summaries(conn, [t.id for t, _ in done])
             profiles = {}
             for r in conn.execute("SELECT task_id, profile FROM task_runs WHERE profile IS NOT NULL"):
                 profiles.setdefault(r['task_id'], set()).add(r['profile'])
         items += [{'task': t, 'board': slug_, 'summary': summaries.get(t.id), 'profiles': profiles.get(t.id, set()),
-                   'project': {'slug': p.slug, 'name': p.name}} for t, p in done]
+                   'project': {'slug': p.slug, 'name': p.name} if p else {'slug': '', 'name': _tr('no_project')}} for t, p in done]
     return items
 
 
