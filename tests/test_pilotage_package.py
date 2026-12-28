@@ -107,6 +107,21 @@ def test_package_has_both_halves_and_one_version():
     assert json.loads((PKG / "dashboard" / "manifest.json").read_text())["version"] == version
 
 
+def test_release_needs_readme_visuals_checked(tmp_path):
+    import subprocess, sys
+    release = json.loads((PKG / 'pilotage.json').read_text())['release']
+    assert 'tests/check_release_visuals.py' in release['test']
+    (tmp_path / 'docs/img').mkdir(parents=True)
+    (tmp_path / 'plugin.yaml').write_text('version: 1.2.0\n')
+    (tmp_path / 'README.md').write_text('![v](https://img.shields.io/badge/version-1.2.0-blue)')
+    check = lambda: subprocess.run([sys.executable, str(PKG / 'tests/check_release_visuals.py'), str(tmp_path)],
+                                   capture_output=True, text=True)
+    (tmp_path / 'docs/img/VERSION').write_text('1.1.0\n')
+    assert 'not checked for 1.2.0' in check().stderr
+    (tmp_path / 'docs/img/VERSION').write_text('1.2.0\n')
+    assert check().returncode == 0
+
+
 def test_package_declares_sdk_plugin():
     import importlib.util
     from hermes_sdk import Plugin

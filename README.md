@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.61.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.69.4-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.1.0-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -36,11 +36,13 @@ Blocked cards that need you come one at a time, with reply, park and abandon. Ca
 
 The objective from the project's README, its figures against the previous week, its threads and cards, and **New card** to file a request on the right board.
 
-<img src="docs/img/feature-project.png" alt="Project page with objective, links, the waiting question and its figures" width="100%">
+<img src="docs/img/feature-project.png" alt="Project page with objective, stage, links, the waiting question and its figures" width="100%">
 
 ### Publish a milestone to your testers
 
 Switch a project to **With testers** and its `stable` branch only moves when you publish from its page. **Prepare a milestone** asks an agent for a changelog written for testers, in French or English as set for that project, and a list of things to try; choose the draft or an eligible existing version tag, review its notes, then publish, or send a remark back. Publishing runs the project's own tests again, tags the version and moves `stable`; one click goes back to the previous version. For a site, publishing also [deploys and verifies the selected version](docs/features.md#sites), and going back redeploys the previous one. See [the whole flow](docs/features.md#milestones).
+
+<img src="docs/img/feature-milestone.png" alt="A milestone ready to publish: version 1.4.0 over stable 1.3.0, an editable changelog, things to try, Publish and Not yet" width="100%">
 
 ### See how much runs without you
 
@@ -119,7 +121,7 @@ Project objectives, the request form, the product board and Communications are d
 python -m pytest tests
 ```
 
-The tests use throwaway Kanban databases and never touch your boards. `desktop/plugin.js` is the page; `dashboard/plugin_api.py` is its read and write API, mounted under `/api/plugins/pilotage`.
+Before a stable release, [check the README visuals](docs/releasing.md). The tests use throwaway Kanban databases and never touch your boards. `desktop/plugin.js` is the page; `dashboard/plugin_api.py` is its read and write API, mounted under `/api/plugins/pilotage`.
 
 ## License
 
