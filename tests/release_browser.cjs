@@ -98,6 +98,7 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await block.locator('.release-loading').waitFor(); await shot('loading');
     await page.evaluate(() => { window.holdRead = false; releaseRead(); });
     await say('Atlas 3.60 est prêt à publier'); await say('Rien ne sort tant que tu n’as pas validé.');
+    await say('Relis les notes, puis publie ou envoie une remarque à l’agent.');
     await notes.waitFor(); const french = notes.getByRole('radio',{name:'Français'}), english = notes.getByRole('radio',{name:'English'});
     assert(await french.isChecked()); assert((await english.boundingBox()).height >= 44);
     await english.click(); assert(await english.isChecked());
@@ -163,6 +164,7 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
 
     await page.evaluate(() => Object.assign(views.atlas, {pending: {...views.atlas.pending, status: 'failed', steps: states('done', 'failed', 'waiting'), error: 'Le tag v3.60 existe déjà.', detail: 'fatal: tag v3.60 already exists on https://example.com/a-rather-long-repository-address/drive.git'}}));
     await say('La publication a échoué'); await say('La branche stable n’a pas bougé.');
+    await say('Après avoir vérifié l’erreur, réessaie ou envoie une remarque à l’agent.');
     assert.equal(await block.locator('details').getAttribute('open'), null);
     await shot('failed'); await block.locator('summary').click(); await fits();
     await click('Réessayer'); await say('Publication en cours');
@@ -178,7 +180,16 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     await shot('reverted');
 
     await set('atlas', {back: null, news: true, stable: '3.55', pending: null});
-    await click('Préparer un jalon'); await say('Un agent rédige le jalon.'); await block.locator('.card-id').waitFor();
+    await click('Préparer un jalon'); await say('Un agent rédige le jalon.');
+    await say('Le brouillon apparaîtra ici quand il sera prêt. Tu peux annuler ce jalon en attendant.');
+    const copyCard = block.locator('.release-card-copy');
+    assert.equal(await copyCard.innerText(), 'Copier le numéro de la carte de l’agent');
+    assert((await copyCard.boundingBox()).height >= 44);
+    await page.evaluate(() => { document.execCommand = () => { window.copiedCard = document.activeElement.value; return true; }; });
+    await copyCard.click(); assert.equal(await page.evaluate(() => window.copiedCard), 't_rel');
+    const motion = await block.locator('.release-drafting-indicator i').evaluate(n => ({name:getComputedStyle(n).animationName, duration:getComputedStyle(n).animationDuration}));
+    assert.equal(motion.name, 'release-draft-move'); assert.equal(motion.duration, '8s');
+    await shot('drafting');
     await click('Annuler ce jalon'); await block.getByRole('button', {name: 'Préparer un jalon'}).waitFor();
     assert.deepEqual((await posted()).map(p => p.action), ['prepare', 'cancel']);
 
@@ -221,6 +232,7 @@ createRoot(document.getElementById('root')).render(React.createElement(Body));`;
     // A site uses the same milestone flow, including a separately polled return.
     await posted(); await set('borealis', {site:{url:'https://example.com',preview_url:'https://preview.example.com',current:'1.0',online:'1.0',drift:false},pending:{status:'ready',sha:'site123',version:'2.0',changelog:'- Site',targets:[{sha:'siteold',version:'1.5',changelog:'- Ancien site'}],tries:['Voir la page'],steps:[]},news:true});
     await say('Borealis 2.0 est prêt à mettre en ligne'); await say('À essayer avant, sur l’aperçu');
+    await say('Relis les notes, puis publie ou envoie une remarque à l’agent.');
     await block.getByRole('button',{name:'Version à publier: v2.0'}).click(); await block.getByRole('button',{name:'v1.5'}).click();
     await say('Borealis 1.5 est prêt à mettre en ligne'); assert.equal(await block.getByRole('textbox').inputValue(),'- Ancien site');
     assert.equal(await block.getByText('À essayer avant, sur l’aperçu').count(),0); await block.getByRole('button',{name:'Mettre la 1.5 en ligne'}).waitFor();
