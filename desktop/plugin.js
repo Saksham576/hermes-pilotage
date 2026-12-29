@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.79.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.79.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -5752,7 +5752,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     boardNames = data?.boards || {};
     projectSlugs = Object.fromEntries([...(data?.projects || []),...(data?.projets || []),...(data?.de_cote || [])].map(p => [p.name,p.slug]));
     const today = data && dayKey(new Date(data.generated_at * 1000)), delivered = data ? [...data.projets,{frise:data.hors_projet_frise}].reduce((n, p) => n + (p.frise || []).filter(d => d.day === today).reduce((m, d) => m + d.items.length, 0), 0) : 0;
-    const counts = data ? [[data.a_toi.length,t('countRackWaiting'),t('countWaiting')],[data.counts ? data.counts.running : data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('countRackRunning'),t('rackRunningOther')],[data.counts?.ready ?? '—',t('countQueued')],...(data.counts && data.counts.review ? [[data.counts.review,t('countRackReview'),t('rackReviewOther')]] : []),[delivered,t('countRackDelivered'),t('countDelivered' + plural(delivered))],[data.a_trier.length,t('countRackSort'),t('countSort')]] : [];
+    const counts = data ? [[data.a_trier.length,t('countRackSort'),t('countSort')],[data.counts?.ready ?? '—',t('countQueued')],[data.counts ? data.counts.running : data.projets.reduce((n, p) => n + p.en_cours.length, 0),t('countRackRunning'),t('rackRunningOther')],...(data.counts && data.counts.review ? [[data.counts.review,t('countRackReview'),t('rackReviewOther')]] : []),[data.a_toi.length,t('countRackWaiting'),t('countWaiting')],[delivered,t('countRackDelivered'),t('countDelivered' + plural(delivered))]] : [];
     const asked = sel.startsWith('#projet/') ? sel.slice(8) : '';
     const slug = data && asked && (data.projets.some(p => p.slug === asked) || (data.de_cote || []).some(p => p.slug === asked) || (data.projects || []).some(p => p.slug === asked)) ? asked : '';
     const list = sel.startsWith('#liste/') && (sel !== '#liste/communications' || settings.modules.communications) ? sel.slice(7) : '', indOpen = sel === '#indicateurs', open = slug || list || (indOpen ? 'indicateurs' : '') || (narrow && sel === '#ensemble' ? 'ensemble' : '');
