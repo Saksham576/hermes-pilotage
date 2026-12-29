@@ -48,6 +48,16 @@ The page opens at once on the last figures kept in this browser's local storage 
 - **Latest news and History**: what shipped today and yesterday, and a side panel going back one day at a time, filtered by one or several projects. Cards with no project are listed under « No project » until a project filter is chosen.
 - **Optional modules**, off by default: a request form that files cards, a product board (analytics, feedback, uptime, security headers) and a Buffer communications planner.
 
+## In the chat sidebar
+
+In the Hermes app, the sidebar groups chats by agent. Under each agent's name, Pilotage adds one line when that agent's profile has cards at work or cards waiting on you: « 2 at work · 1 waiting on you ». An agent with neither shows nothing.
+
+- Open the line to list those cards, the ones waiting on you first; close it again to keep the count only.
+- Select a card to open its sheet in Pilotage, where you can answer it.
+- The line reads the same data as the queue and refreshes every 30 seconds while the window is visible. If a reading fails, the last counts stay.
+- A card counts for the profile it is assigned to. Cards with no profile, and ready, scheduled or other blocked cards, are only on the Pilotage page.
+- The line shows wherever the Hermes app lists chats under an agent's name. The web dashboard has no such list.
+
 ## Models used on cards
 
 Each card lists the models observed across all its runs, sorted by response count. One turn is one model response. The card sheet gives them under its title, then each run and the reasoning efforts observed. The plugin reads each run's worker session from its profile's session store when it is the active profile or [profiles are shared](configuration.md#profiles-private-by-default-shared-on-request), excluding auxiliary usage and subagent sessions. For routed calls it reads configured JSONL receipts; calls without matching completed receipts are unmeasured, and route names are never presented as models. For each model, the measured thinking level uses the same thresholds as « How hard a card thinks » across all the card's runs of that model; a working card's bubble instead shows its current run. Tokens include input, output, cache reads and writes, excluding auxiliary calls and subagents; the Indicators table includes auxiliary calls and can therefore be a little higher. A card with no measured model says so; an unknown level or token count is left out. See [router settings](configuration.md#model-router).
