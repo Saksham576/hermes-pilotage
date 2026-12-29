@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette — Vue d’ensemble</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #171717; color: #eeeae4; font: 14px system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px; }
+  .notice { color: #aaa39b; font-size: 12px; margin: 0 0 20px; }
+  section { border: 1px solid #393632; border-radius: 12px; background: #22211f; padding: 16px; }
+  h1 { font-size: 16px; margin: 0 0 14px; }
+  .counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  button { min-width: 0; min-height: 64px; padding: 7px 2px; border: 1px solid transparent; border-radius: 7px; color: inherit; background: transparent; cursor: pointer; font: inherit; }
+  button:hover { background: #302e2a; }
+  button[aria-pressed="true"] { background: #393124; border-color: #b38a50; }
+  button:focus-visible { outline: 2px solid #e6b96f; outline-offset: 2px; }
+  b, small { display: block; }
+  b { font-size: 20px; font-weight: 650; }
+  small { margin-top: 3px; color: #bdb6ad; font-size: 11px; white-space: nowrap; }
+  .selection { margin: 14px 0 0; color: #cfc6ba; font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="notice">Maquette interactive · chiffres entièrement fictifs</p>
+  <section aria-labelledby="overview">
+    <h1 id="overview">Vue d’ensemble</h1>
+    <div class="counts" aria-label="Compteurs fictifs">
+      <button type="button" aria-pressed="false"><b>8</b><small>à trier</small></button>
+      <button type="button" aria-pressed="false"><b>12</b><small>en file</small></button>
+      <button type="button" aria-pressed="false"><b>4</b><small>en cours</small></button>
+      <button type="button" aria-pressed="false"><b>3</b><small>à toi</small></button>
+      <button type="button" aria-pressed="false"><b>7</b><small>livrées</small></button>
+    </div>
+    <p class="selection" aria-live="polite">Sélectionnez un compteur.</p>
+  </section>
+</main>
+<script>
+  document.querySelectorAll('.counts button').forEach(button => button.addEventListener('click', () => {
+    document.querySelectorAll('.counts button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+    document.querySelector('.selection').textContent = 'Sélection : ' + button.querySelector('small').textContent + ' (maquette)';
+  }));
+</script>
+</body>
+</html>
