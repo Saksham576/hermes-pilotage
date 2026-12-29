@@ -178,19 +178,31 @@ def unpublished_tickets(folder, stable, head, project, deliverable=None):
             args.extend(['--', str(Path(path).parent)])
     commits = [line.split('\0', 1) for line in git(folder, *args).splitlines()]
     commits = [(sha, title) for sha, title in commits if not re.match(r'^\s*wip\b', title, re.I)]
-    mainline = set(git(folder, 'rev-list', '--first-parent', head, '^' + stable).splitlines())
     matches = {sha: set() for sha, _ in commits}
     refs = git(folder, 'for-each-ref', '--format=%(refname)', 'refs/heads', 'refs/remotes/origin').splitlines()
+    tips = []
     for ref in refs:
         name = ref.removeprefix('refs/heads/').removeprefix('refs/remotes/origin/')
         match = re.fullmatch(r'[^/]+/(t_[0-9a-f]{8})-.+', name)
-        if not match:
-            continue
-        for sha in git(folder, 'rev-list', '--first-parent', ref, '^' + stable).splitlines():
-            if sha in mainline:
-                break
+        if match:
+            tips.append((ref, match[1]))
+    objects = git(folder, 'cat-file', '--batch-check=%(objectname) %(objecttype)',
+                  input=''.join(ref + '^{commit}\n' for ref in [head, *(ref for ref, _ in tips)])).splitlines()
+    if len(objects) != len(tips) + 1 or any(not line.endswith(' commit') for line in objects):
+        raise ValueError('invalid commit reference')
+    head_sha, *tip_shas = (line.split()[0] for line in objects)
+    lines = git(folder, 'rev-list', '--parents', '--stdin',
+                input='\n'.join([head_sha, *tip_shas, '^' + stable, ''])).splitlines()
+    parents = {parts[0]: parts[1] if len(parts) > 1 else None for parts in map(str.split, lines)}
+    def walk(sha, stop=()):
+        while sha in parents and sha not in stop:
+            yield sha
+            sha = parents[sha]
+    mainline = set(walk(head_sha))
+    for sha, (_, ticket) in zip(tip_shas, tips):
+        for sha in walk(sha, mainline):
             if sha in matches:
-                matches[sha].add(match[1])
+                matches[sha].add(ticket)
     merges = git(folder, 'log', '--merges', '--format=%P%x00%s', f'{stable}..{head}').splitlines()
     for merge in merges:
         parents, title = merge.split('\0', 1)

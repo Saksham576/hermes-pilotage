@@ -587,6 +587,49 @@ def test_unpublished_tickets_from_deleted_merge_branches(api):
         'existing main': None, 'first ticket': 't_12345678', 'second ticket': 't_abcdef12'}
 
 
+def test_unpublished_ticket_batched_branch_walk_matches_old_git_walk(project, monkeypatch):
+    p = project
+    base = p.commit(name='baseline')
+    run(p.repo, 'checkout', '-b', 'example/t_11111111-first')
+    p.commit(name='shared', branch='example/t_11111111-first')
+    shared = run(p.repo, 'rev-parse', 'HEAD')
+    run(p.repo, 'branch', 'example/t_22222222-other', shared)
+    run(p.repo, 'checkout', '-b', 'side')
+    p.commit(name='side commit', branch='side')
+    run(p.repo, 'checkout', 'example/t_11111111-first')
+    p.commit(name='identified', branch='example/t_11111111-first')
+    run(p.repo, 'merge', '--no-ff', 'side', '-m', 'Merge side')
+    run(p.repo, 'checkout', 'main')
+    p.commit(name='mainline')
+    run(p.repo, 'merge', '--no-ff', 'example/t_11111111-first', '-m', 'Merge feature')
+    run(p.repo, 'branch', 'example/t_33333333-after-main')
+    head = run(p.repo, 'rev-parse', 'HEAD')
+
+    mainline = set(run(p.repo, 'rev-list', '--first-parent', head, '^' + base).splitlines())
+    titles = run(p.repo, 'log', '--no-merges', '--format=%H%x00%s', f'{base}..{head}').splitlines()
+    expected = {line.split('\0')[0]: set() for line in titles}
+    for ref, ticket in [('example/t_11111111-first', 't_11111111'),
+                        ('example/t_22222222-other', 't_22222222'),
+                        ('example/t_33333333-after-main', 't_33333333')]:
+        for sha in run(p.repo, 'rev-list', '--first-parent', ref, '^' + base).splitlines():
+            if sha in mainline:
+                break
+            if sha in expected:
+                expected[sha].add(ticket)
+    calls, real_git = [], release.git
+    def counted(folder, *args, **kwargs):
+        calls.append(args)
+        return real_git(folder, *args, **kwargs)
+    monkeypatch.setattr(release, 'git', counted)
+    actual = release.unpublished_tickets(p.repo, base, head, 'example')
+    assert actual == [next(iter(expected[sha])) if len(expected[sha]) == 1 else None
+                      for sha, _ in (line.split('\0') for line in titles)]
+    assert dict(zip((line.split('\0')[1] for line in titles), actual)) == {
+        'identified': 't_11111111', 'shared': None, 'mainline': None, 'side commit': None}
+    assert sum(args[:3] == ('rev-list', '--parents', '--stdin') for args in calls) == 1
+    assert not any(args[:2] == ('rev-list', '--first-parent') for args in calls)
+
+
 def test_unpublished_ticket_live_branch_prefix_need_not_match_project(project):
     p = project
     base = p.commit(name='baseline')
