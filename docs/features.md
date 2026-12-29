@@ -95,7 +95,7 @@ Published notes render the same basic rich text as card bodies, with safe HTTP(S
 
 The milestone timeline shows up to four recent recorded versions and the default branch. The live version is marked in green; select a point to expand its change count and notes. Select an older recorded version to go back to it. The draft version picker and publication remain separate.
 
-**Stages.** Every project starts in **Building**: nothing changes and no Git command runs. In **With testers**, the project page shows the milestone timeline and what you can do. Going back to Building closes the milestone in progress (undo brings it back); `stable`, tags and history stay as they are. The stage cannot change while a publication runs.
+**Stages.** Every project starts in **Building**: nothing changes and nothing is sent to or fetched from `origin`. In **With testers**, the project page shows the milestone timeline and what you can do. Going back to Building closes the milestone in progress (undo brings it back); `stable`, tags and history stay as they are. The stage cannot change while a publication runs.
 
 **Release notes language.** Next to the stage, **Release notes: Français | English | Deutsch** sets the language of the changelog for that project, applied at once. Without a choice it is `language` from `pilotage.yaml`; the list of things to try always stays in that language. The next card, including the one filed by **Not yet**, asks for it; a milestone already waiting is not rewritten, and publishing never translates: the text you read is the text published.
 

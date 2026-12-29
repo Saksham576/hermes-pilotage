@@ -11,7 +11,7 @@ const fs=require('fs'), vm=require('vm'), assert=require('assert');
 const src=fs.readFileSync(process.argv[1],'utf8');
 const fragment=src.slice(src.indexOf('  const SDK = {fetchJSON'),src.indexOf('  }};',src.indexOf('  const SDK = {fetchJSON'))+5);
 let answers, sent;
-const ctx={API:'/api/',setTimeout:f=>f(),rest:async()=>{sent++;const a=answers.shift();if(a instanceof Error)throw a;return a;}};
+const ctx={API:'/api/',profileScope:()=>'default',setTimeout:f=>f(),rest:async()=>{sent++;const a=answers.shift();if(a instanceof Error)throw a;return a;}};
 vm.runInNewContext(fragment+'\nthis.SDK=SDK;',ctx);
 const missing=()=>new Error('Error invoking remote method: Error: 404: {"detail":"Not Found"}');
 const run=list=>{answers=list;sent=0;return ctx.SDK.fetchJSON('/api/config')};

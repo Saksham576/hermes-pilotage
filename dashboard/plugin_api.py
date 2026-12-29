@@ -995,8 +995,11 @@ class ReleaseBack(BaseModel):
 @router.get('/projects/{slug}/release/deliverables')
 def release_deliverables(slug: str):
     folder = primary_folder(project_ro(slug))
+    try:  # every project page asks this, in the building stage too: only what the last fetch left, no network
+        _, sha, _ = pilotage_release.fetch(folder, online=False)
+    except pilotage_release.ReleaseError:
+        return {'deliverables': []}
     try:
-        _, sha, _ = pilotage_release.fetch(folder)
         entries = pilotage_release.release_config(folder, sha).get('deliverables', {})
         if not isinstance(entries, dict):
             raise ValueError('invalid deliverables')

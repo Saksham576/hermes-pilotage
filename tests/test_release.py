@@ -630,6 +630,16 @@ def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
     assert api.client.get('/overview').json()['releases'] == {}
 
 
+def test_api_deliverables_never_reach_the_network(api, monkeypatch):
+    calls, real = [], subprocess.run
+    api.project.commit('1.0.0')
+    monkeypatch.setattr(subprocess, 'run', lambda args, **kwargs: calls.extend(args) or real(args, **kwargs))
+    assert api.client.get('/projects/example/release/deliverables').json() == {'deliverables': []}
+    assert 'git' in calls and not {'fetch', 'ls-remote', 'push', 'clone'} & set(calls)
+    run(api.project.repo, 'remote', 'remove', 'origin')
+    assert api.client.get('/projects/example/release/deliverables').json() == {'deliverables': []}
+
+
 def test_api_named_deliverables_and_cli_draft(api, tmp_path):
     (api.project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
         'web': {'test': 'exit 0'}, 'desktop': {'test': 'exit 0'}}}}))

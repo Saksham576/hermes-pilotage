@@ -7,7 +7,7 @@
 **Your agents work. You answer.**
 A control page for the [Hermes Agent](https://hermes-agent.nousresearch.com/docs) Kanban: what waits on you, what is moving, what shipped. It reads your boards and native projects and keeps no tracker of its own.
 
-![version](https://img.shields.io/badge/version-3.70.0-a6a6ff?labelColor=121212)
+![version](https://img.shields.io/badge/version-3.80.0-a6a6ff?labelColor=121212)
 ![Hermes](https://img.shields.io/badge/Hermes-%E2%89%A51.1.0-a6a6ff?labelColor=121212)
 ![platforms](https://img.shields.io/badge/Linux%20%C2%B7%20macOS%20%C2%B7%20Windows-a6a6ff?labelColor=121212)
 ![licence](https://img.shields.io/badge/licence-MIT-a6a6ff?labelColor=121212)
@@ -44,7 +44,7 @@ Switch a project to **With testers** and its `stable` branch only moves when you
 
 While a draft is being written, the page explains that it will appear when ready, offers to copy the agent’s card number, and allows cancellation. A ready draft shows how to review or return it; a failed publication offers retry or a remark after the error details.
 
-<img src="docs/img/feature-milestone.png" alt="A milestone ready to publish: version 1.4.0 over stable 1.3.0, an editable changelog, things to try, Publish and Not yet" width="100%">
+<img src="docs/img/feature-milestone.png" alt="A milestone ready to publish: version 1.4.0 after live 1.3.0 on the version history, an editable changelog, things to try, Publish and Not yet" width="100%">
 
 ### See how much runs without you
 
