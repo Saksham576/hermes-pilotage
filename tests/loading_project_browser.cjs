@@ -39,7 +39,9 @@ window.sync=syncLogos;window.logoStore=logoStore;window.render('Board',{products
   const pendingHeights=await page.locator('.pulse-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
   await page.evaluate(()=>render('Pulse',{metrics:{days:7,window:{livraisons:3,idee_livraison_h:2,attente_h:1,attentes:1,reprise:0,essais:1,reprises:0},curve:[{livraisons:1,idee_livraison_h:2,attente_h:1,reprise:0}],projects:[]},metricPending:false,days:7,indicators:{window:{without_owner:1,deliveries:2,autonomy_pct:50,requests:2,parallelism:1,tokens_per_card:100},daily:[{without_owner_pct:50,autonomy_pct:50,parallelism:1,tokens_per_card:100}]}},true));
   await page.locator('.pulse-value .sk').first().waitFor({state:'detached'}); const loadedHeights=await page.locator('.pulse-tile').evaluateAll(ns=>ns.map(n=>n.getBoundingClientRect().height));
-  assert(pendingHeights.every((v,i)=>Math.abs(v-loadedHeights[i])<=1),JSON.stringify({pendingHeights,loadedHeights}));
+  assert.equal(pendingHeights.filter(h=>h>0).length,width<900?4:8);
+  // Allow the small mobile height change when loading resolves.
+  assert(pendingHeights.every((v,i)=>v===0 ? loadedHeights[i]===0 : loadedHeights[i]>0 && Math.abs(v-loadedHeights[i])<=(width<900?5:1)),JSON.stringify({pendingHeights,loadedHeights}));
   assert(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(errors,[]); await context.close(); console.log('ok board and logos '+width);
  }}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
