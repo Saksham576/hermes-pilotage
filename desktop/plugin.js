@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.80.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.80.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -5795,6 +5795,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 
   const CSS_COMMS = `
 .pilotage .rack-counts{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:auto;gap:4px}.pilotage .rack-counts small{font-size:12px;overflow-wrap:normal}
+.pilotage{--status-triage:light-dark(#625e68,#a7a3ad);--status-ready:light-dark(#285c91,#83b4e9);--status-blocked:light-dark(#a12e40,#e28d96);--status-done:light-dark(#236b43,#83c6a0)}
+.pilotage .rack-counts span:first-child b,.pilotage .rack-lists .strip-list:first-child .ico{color:var(--status-triage)}
+.pilotage .rack-counts span:nth-child(2) b,.pilotage .sc-ready .ico{color:var(--status-ready)}
+.pilotage .rack-counts span:nth-last-child(2) b,.pilotage .sc-blocked .ico,.pilotage .rack-group.rack-toi .ico.sec-ico{color:var(--status-blocked)}
+.pilotage .rack-counts span:last-child b,.pilotage .sc-done .ico,.pilotage .rack-group.rack-livre .ico.sec-ico{color:var(--status-done)}
 .pilotage .pulse-title{display:inline-flex;align-items:center;gap:6px;min-width:0}.pilotage .metric-error{position:relative;display:inline-flex}.pilotage .metric-error-trigger{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--red-text);padding:4px;cursor:pointer;border-radius:var(--r-control)}.pilotage .metric-error-trigger .ico{width:16px;height:16px;margin:0}.pilotage .metric-error-popover{position:absolute;z-index:20;top:calc(100% + 6px);left:0;width:min(280px,calc(100vw - 64px));display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--r-control);background:var(--raised);color:var(--ink);font-size:13px;box-shadow:var(--shadow)}.pilotage .metric-error-popover span{overflow-wrap:anywhere}
 .pilotage .read-failed{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px;border:1px solid var(--red);border-left-width:3px;border-radius:var(--r-control);background:var(--panel);color:var(--ink);font-size:14px}
 .pilotage .read-failed-text{flex:1;min-width:0}.pilotage .read-failed small{display:block;color:var(--muted);font-size:12px}.pilotage .goal-reading{margin:0;color:var(--muted);font-size:14px}

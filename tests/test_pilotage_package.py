@@ -106,7 +106,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.80.0'
+    assert version == '3.80.1'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -169,14 +169,14 @@ def test_text_is_never_under_12px_nor_dimmed_by_opacity():
         assert re.search(r'\.ico|:disabled', selector), selector
 
 
-def test_page_uses_the_host_theme_only():
-    # Colours and fonts come from the Hermes client theme (light and dark): no literal colour,
-    # no bundled typeface, no third-party font request.
+def test_page_uses_host_theme_with_status_palette():
+    # The overview status palette is the sole fixed-colour exception to the host theme.
     js = (PKG / "desktop" / "plugin.js").read_text()
     page = js.split("// Pilotage, ", 1)[1]
     assert "fonts.googleapis" not in page
     assert not re.search(r"Fraunces|JetBrains Mono", page)
     css = page.split("const CSS", 1)[1]
+    css = re.sub(r'\.pilotage\{--status-triage:[^}]+\}', '', css, count=1)
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
     assert "var(--ui-text-primary" in css
     assert '.pilotage .release-dot.is-live{background:var(--ok);border-color:var(--ok)}' in css
