@@ -99,7 +99,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.77.0'
+    assert version == '3.79.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
@@ -172,6 +172,7 @@ def test_page_uses_the_host_theme_only():
     css = page.split("const CSS", 1)[1]
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
     assert "var(--ui-text-primary" in css
+    assert '.pilotage .release-dot.is-live{background:var(--ok);border-color:var(--ok)}' in css
 
 
 def test_page_radii_follow_the_host():

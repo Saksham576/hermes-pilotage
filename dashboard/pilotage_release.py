@@ -733,13 +733,15 @@ def back(directory, slug, version, again=False, *, locked=False, deliverable=Non
         site = state.get('site')
         if again and not site:
             return state
-        if len(history) < (1 if again else 2) or history[-1 if again else -2]['version'] != version:
+        eligible = history[-1:] if again else history[-5:-1]
+        matches = [item for item in eligible if item['version'] == version]
+        if len(matches) != 1 or (not again and history[-1]['version'] == version):
             return state
         folder = state['folder']
         _, _, stable = fetch(folder, deliverable=deliverable)
         if not again and (not stable or stable != state.get('stable_commit')):
             raise ReleaseError('outside')
-        current, previous = history[-1]['version'], history[-1 if again else -2]
+        current, previous = history[-1]['version'], matches[0]
         steps = {}
         def progress(key, value):
             steps[key] = value
@@ -771,6 +773,6 @@ def back(directory, slug, version, again=False, *, locked=False, deliverable=Non
             return update(directory, slug, lambda s: s.update(returning=None, last={'kind': 'back_failed', 'to': version,
                           'error': key, 'error_args': getattr(exc, 'params', {}), 'detail': getattr(exc, 'detail', str(exc))}))
         def finish(s):
-            s['history'].pop()
+            s['history'] = s['history'][:s['history'].index(previous) + 1]
             s.update(stable_commit=target, returning=None, last={'kind': 'back', 'from': current, 'to': version})
         return update(directory, slug, finish)

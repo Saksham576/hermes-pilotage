@@ -473,7 +473,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
     groups = {p.id: [] for p in projects}
     aside_waiting = {}
     asks, triage, unassigned, loose, boards = [], [], [], [], {}
-    counts = {'running': 0, 'review': 0}  # every board, as the queue counts them: agents at work, and cards in review apart
+    counts = {'running': 0, 'review': 0, 'ready': 0}  # every board, using the queue's status counts
     for board in kb.list_boards(include_archived=False):
         slug = board['slug']
         boards[slug] = board.get('name') or slug
@@ -1180,9 +1180,11 @@ def release_back(slug: str, b: ReleaseBack, deliverable: str | None = Query(defa
             history = state['history']
             if state['stage'] != 'testers':
                 raise release_refused(pilotage_release.ReleaseError('building'))
-            if len(history) < (1 if b.again else 2) or history[-1 if b.again else -2]['version'] != b.version:
+            eligible = history[-1:] if b.again else history[-5:-1]
+            matches = [item for item in eligible if item['version'] == b.version]
+            if len(matches) != 1 or (not b.again and history[-1]['version'] == b.version):
                 return release_view(slug, folder, deliverable)
-            target = history[-1 if b.again else -2]
+            target = matches[0]
             pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, lambda s: s.update(returning={'version': b.version, 'sha': target['sha'], 'again': b.again, 'steps': {}}))
             def run():
                 try:

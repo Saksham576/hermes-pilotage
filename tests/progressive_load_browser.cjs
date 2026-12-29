@@ -76,7 +76,7 @@ const snapshots = (names, age) => ({'pilotage:config': JSON.stringify(config), '
       const reading = items => ({...queue, running:{total:items.length,by_project:[]}, house:{work:items,ready:[],mine:[],blocked:[],scheduled:{next:[],more:0},done:[]}});
       const initial = {...overview(['Atlas']),counts:{running:1,review:0}};
       await p.reply('/queue',reading(work)); await p.reply('/overview',initial); await p.lists('Atlas');
-      const runningCount = p.page.locator('.rack-counts > span').filter({hasText:'in progress'}).locator('b');
+      const runningCount = p.page.locator('.rack-counts > span[aria-label$=" in progress"]').locator('b');
       assert.equal(await runningCount.innerText(),'1');
       await p.page.clock.fastForward(10000); await p.reply('/queue',reading([]));
       await p.page.waitForFunction(() => calls.filter(c => c.startsWith('/overview')).length === 2, null, {timeout:3000});

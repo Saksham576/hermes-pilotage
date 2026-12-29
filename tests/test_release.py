@@ -125,6 +125,23 @@ def test_commit_links_use_known_remote_and_exact_commits(monkeypatch, remote, ba
     assert release.commit_links(None, 'bad', None) == (None, None)
 
 
+def test_back_to_selected_older_version(project):
+    project.testers()
+    commits = []
+    for number in range(1, 6):
+        sha = project.commit(f'0.{number}.0')
+        project.released(sha)
+        commits.append(sha)
+    old_stable = project.stable()
+    result = release.back(project.state, 'example', '0.2.0')
+    assert project.tree(project.stable()) == project.tree(commits[1])
+    project.forward(old_stable, project.stable())
+    assert [entry['version'] for entry in result['history']] == ['0.1.0', '0.2.0']
+    unchanged = project.stable()
+    release.back(project.state, 'example', '0.5.0')
+    assert project.stable() == unchanged
+
+
 def test_publish_tags_moves_stable_and_records_history(project):
     project.testers()
     sha = project.commit('0.1.0')
