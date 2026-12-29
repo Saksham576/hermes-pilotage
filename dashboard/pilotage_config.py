@@ -207,9 +207,9 @@ def _read(path):
         if config['queue']['auto']:
             config['queue']['auto'] = False
             warnings.append('queue.auto: not available on Windows')
-    if config['language'] not in ('en', 'fr'):
+    if config['language'] not in ('en', 'fr', 'de'):
         config['language'] = 'en'
-        warnings.append('language: expected en or fr')
+        warnings.append('language: expected en, fr or de')
     if config['timezone']:
         try:
             ZoneInfo(config['timezone'])

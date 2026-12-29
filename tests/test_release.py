@@ -110,6 +110,38 @@ def refused(call, key):
     return caught.value
 
 
+@pytest.mark.parametrize(('remote', 'base'), [
+    ('git@github.com:Example/drive.git', 'https://github.com/Example/drive/commit/'),
+    ('https://github.com/Other/project', 'https://github.com/Other/project/commit/'),
+    ('ssh://git@gitlab.com/group/sub/project.git', 'https://gitlab.com/group/sub/project/-/commit/'),
+    ('/local/repo.git', None), ('https://example.com/group/project.git', None),
+    ('javascript://github.com/group/project', None), ('https://user:token@github.com/group/project', None),
+    ('https://github.com/../project', None), ('', None),
+])
+def test_commit_links_use_known_remote_and_exact_commits(monkeypatch, remote, base):
+    monkeypatch.setattr(release, 'git', lambda *args, **kwargs: remote)
+    main, stable = 'a' * 40, 'b' * 40
+    assert release.commit_links(None, main, stable) == ((base + main, base + stable) if base else (None, None))
+    assert release.commit_links(None, 'bad', None) == (None, None)
+
+
+def test_back_to_selected_older_version(project):
+    project.testers()
+    commits = []
+    for number in range(1, 6):
+        sha = project.commit(f'0.{number}.0')
+        project.released(sha)
+        commits.append(sha)
+    old_stable = project.stable()
+    result = release.back(project.state, 'example', '0.2.0')
+    assert project.tree(project.stable()) == project.tree(commits[1])
+    project.forward(old_stable, project.stable())
+    assert [entry['version'] for entry in result['history']] == ['0.1.0', '0.2.0']
+    unchanged = project.stable()
+    release.back(project.state, 'example', '0.5.0')
+    assert project.stable() == unchanged
+
+
 def test_publish_tags_moves_stable_and_records_history(project):
     project.testers()
     sha = project.commit('0.1.0')
@@ -117,6 +149,93 @@ def test_publish_tags_moves_stable_and_records_history(project):
     assert project.stable() == project.tag('0.1.0') == result['stable_commit'] == sha
     assert [(h['version'], h['sha'], h['changelog']) for h in result['history']] == [('0.1.0', sha, 'Changes for testers')]
     assert result['last'] == {'kind': 'published'}
+
+
+def test_named_deliverables_publish_and_rollback_independently(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0'}, 'desktop': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    for name in ('web', 'desktop'):
+        release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable=name)
+        release.draft(project.state, 'example', 'First', commit=first, deliverable=name)
+        with release.project_lock(project.state, 'example', deliverable=name):
+            assert release.publish(project.state, 'example', deliverable=name)['pending'] is None
+    second = project.commit('2.0.0')
+    release.draft(project.state, 'example', 'Second', commit=second, deliverable='web')
+    with release.project_lock(project.state, 'example', deliverable='web'):
+        assert release.publish(project.state, 'example', deliverable='web')['pending'] is None
+    desktop_before = release.read(project.state, 'example', deliverable='desktop')
+    release.back(project.state, 'example', '1.0.0', deliverable='web')
+    assert release.read(project.state, 'example', deliverable='desktop') == desktop_before
+    assert project.ref('refs/heads/pilotage/desktop/stable') == first
+    assert project.tree('refs/heads/pilotage/web/stable') == project.tree(first)
+    assert project.ref('refs/tags/pilotage/desktop/v1.0.0^{}') == first
+    assert project.ref('refs/tags/pilotage/web/v1.0.0^{}') == first
+    assert project.stable() is None and project.tag('1.0.0') is None
+
+
+def test_named_back_refuses_deleted_remote_stable(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    for sha in (first, project.commit('2.0.0')):
+        release.draft(project.state, 'example', 'Notes', commit=sha, deliverable='web')
+        with release.project_lock(project.state, 'example', 'web'):
+            assert release.publish(project.state, 'example', 'web')['pending'] is None
+    release.fetch(project.repo, deliverable='web')
+    run(project.origin, 'update-ref', '-d', 'refs/heads/pilotage/web/stable')
+    refused(lambda: release.back(project.state, 'example', '1.0.0', deliverable='web'), 'outside')
+    assert project.ref('refs/heads/pilotage/web/stable') is None
+    assert len(release.read(project.state, 'example', 'web')['history']) == 2
+
+
+def test_named_back_refuses_stable_deleted_after_fetch(project, monkeypatch):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    for sha in (first, project.commit('2.0.0')):
+        release.draft(project.state, 'example', 'Notes', commit=sha, deliverable='web')
+        with release.project_lock(project.state, 'example', 'web'):
+            assert release.publish(project.state, 'example', 'web')['pending'] is None
+    clone = release._clone
+    def delete_after_fetch(folder, directory):
+        result = clone(folder, directory)
+        run(project.origin, 'update-ref', '-d', 'refs/heads/pilotage/web/stable')
+        return result
+    monkeypatch.setattr(release, '_clone', delete_after_fetch)
+    refused(lambda: release.back(project.state, 'example', '1.0.0', deliverable='web'), 'stable')
+    assert project.ref('refs/heads/pilotage/web/stable') is None
+    assert len(release.read(project.state, 'example', 'web')['history']) == 2
+
+
+def test_named_targets_skip_tags_from_before_deliverable_existed(project):
+    first = project.commit('1.0.0')
+    run(project.repo, 'tag', 'pilotage/web/v1.0.0', first)
+    run(project.repo, 'push', 'origin', 'refs/tags/pilotage/web/v1.0.0')
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    second = project.commit('2.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    state = release.draft(project.state, 'example', 'Notes', commit=second, deliverable='web')
+    _, _, stable = release.fetch(project.repo, deliverable='web')
+    assert release.targets(project.repo, state, stable, 'web') == []
+
+
+def test_named_publish_refuses_deleted_stable_after_draft(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {'web': {'test': 'exit 0'}}}}))
+    first = project.commit('1.0.0')
+    release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable='web')
+    release.draft(project.state, 'example', 'Notes', commit=first, deliverable='web')
+    with release.project_lock(project.state, 'example', 'web'):
+        assert release.publish(project.state, 'example', 'web')['pending'] is None
+    second = project.commit('2.0.0')
+    release.draft(project.state, 'example', 'Notes', commit=second, deliverable='web')
+    run(project.origin, 'update-ref', '-d', 'refs/heads/pilotage/web/stable')
+    with release.project_lock(project.state, 'example', 'web'):
+        pending = release.publish(project.state, 'example', 'web')['pending']
+    assert pending['error'] == 'outside'
+    assert project.ref('refs/heads/pilotage/web/stable') is None
+    assert project.ref('refs/tags/pilotage/web/v2.0.0') is None
+    refused(lambda: release.draft(project.state, 'example', 'Notes', commit=second, deliverable='web'), 'outside')
 
 
 def test_failing_tests_leave_stable_and_tags_then_retry_succeeds(tmp_path):
@@ -395,6 +514,115 @@ def wait_published(api):
     raise AssertionError('publication did not end')
 
 
+def test_api_unpublished_titles_follow_stable_and_deliverable(api):
+    p = api.project
+    (p.repo / 'pilotage.json').write_text(json.dumps({'release': {'test': 'exit 0', 'deliverables': {'web': {'test': 'exit 0', 'version_file': 'web/VERSION'}}}}))
+    (p.repo / 'web').mkdir()
+    (p.repo / 'web/VERSION').write_text('1.0')
+    base = p.commit(name='baseline')
+    run(p.origin, 'update-ref', 'refs/heads/stable', base)
+    run(p.origin, 'update-ref', 'refs/heads/pilotage/web/stable', base)
+    api.post('stage', {'stage': 'testers'})
+    assert api.view()['unpublished'] == []
+    assert api.client.post('/projects/example/release/stage?deliverable=web', json={'stage': 'testers'}).status_code == 200
+    (p.repo / 'web/feature').write_text('feature')
+    run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'Add web feature')
+    p.commit(name='other')
+    (p.repo / 'web/wip').write_text('x')
+    run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'WIP: unfinished')
+    run(p.repo, 'checkout', '-b', 'example/t_abcdef12-side', base)
+    (p.repo / 'web/side').write_text('side')
+    run(p.repo, 'add', '-A'); run(p.repo, 'commit', '-m', 'Side feature')
+    run(p.repo, 'checkout', 'main'); run(p.repo, 'merge', '--no-ff', 'example/t_abcdef12-side', '-m', 'Merge side')
+    run(p.repo, 'push', 'origin', 'main')
+    assert api.view()['unpublished'] == ['Side feature', 'other', 'Add web feature']
+    named = api.client.get('/projects/example/release?deliverable=web').json()
+    assert named['unpublished'] == ['Side feature', 'Add web feature']
+    assert named['unpublished_tickets'] == ['t_abcdef12', None]
+    assert api.view()['unpublished_tickets'] == ['t_abcdef12', None, None]
+
+
+def test_unpublished_ticket_refs_from_real_branches_only(api):
+    p = api.project
+    base = p.commit(name='baseline')
+    run(p.origin, 'update-ref', 'refs/heads/stable', base)
+    api.post('stage', {'stage': 'testers'})
+    run(p.repo, 'checkout', '-b', 'example/t_abcdef12-feature')
+    feature = p.commit(name='feature', branch='example/t_abcdef12-feature')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'example/t_abcdef12-feature', '-m', 'Merge feature')
+    p.commit(name='title t_deadbeef')
+    view = api.view()
+    assert view['unpublished'] == ['title t_deadbeef', 'feature']
+    assert view['unpublished_tickets'] == [None, 't_abcdef12']
+    run(p.repo, 'branch', 'example/t_12345678-conflict', feature)
+    assert api.view()['unpublished_tickets'] == [None, None]
+    run(p.repo, 'branch', '-D', 'example/t_12345678-conflict', 'example/t_abcdef12-feature')
+    run(p.origin, 'update-ref', '-d', 'refs/heads/example/t_abcdef12-feature')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/example/t_abcdef12-feature')
+    assert api.view()['unpublished_tickets'] == [None, None]
+
+
+def test_unpublished_tickets_from_deleted_merge_branches(api):
+    p = api.project
+    base = p.commit(name='baseline')
+    run(p.origin, 'update-ref', 'refs/heads/stable', base)
+    api.post('stage', {'stage': 'testers'})
+    p.commit(name='existing main')
+    run(p.repo, 'checkout', '-b', 'different-prefix/t_12345678-first', base)
+    p.commit(name='first ticket', branch='different-prefix/t_12345678-first')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'different-prefix/t_12345678-first')
+    run(p.repo, 'branch', '-D', 'different-prefix/t_12345678-first')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/different-prefix/t_12345678-first')
+    run(p.repo, 'checkout', '-b', 'other/t_abcdef12-second')
+    p.commit(name='second ticket', branch='other/t_abcdef12-second')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'origin/other/t_abcdef12-second')
+    run(p.repo, 'branch', '-D', 'other/t_abcdef12-second')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/other/t_abcdef12-second')
+    run(p.repo, 'push', 'origin', 'main')
+    view = api.view()
+    assert dict(zip(view['unpublished'], view['unpublished_tickets'])) == {
+        'existing main': None, 'first ticket': 't_12345678', 'second ticket': 't_abcdef12'}
+
+
+def test_unpublished_ticket_live_branch_prefix_need_not_match_project(project):
+    p = project
+    base = p.commit(name='baseline')
+    run(p.repo, 'checkout', '-b', 'different/t_12345678-feature')
+    p.commit(name='feature', branch='different/t_12345678-feature')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'different/t_12345678-feature', '-m', 'Merge feature')
+    head = run(p.repo, 'rev-parse', 'HEAD')
+    assert release.unpublished_tickets(p.repo, base, head, 'example') == ['t_12345678']
+
+
+def test_unpublished_ticket_merge_ambiguity_and_noncanonical_titles(project):
+    p = project
+    base = p.commit(name='baseline')
+    run(p.repo, 'checkout', '-b', 'different/t_12345678-first')
+    shared = p.commit(name='shared', branch='different/t_12345678-first')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'different/t_12345678-first')
+    run(p.repo, 'branch', '-D', 'different/t_12345678-first')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/different/t_12345678-first')
+    run(p.repo, 'checkout', '-b', 'another/t_abcdef12-conflict', base)
+    run(p.repo, 'merge', '--no-ff', shared, '-m', "Merge branch 'another/t_abcdef12-conflict'")
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'another/t_abcdef12-conflict')
+    run(p.repo, 'branch', '-D', 'another/t_abcdef12-conflict')
+    run(p.repo, 'checkout', '-b', 'other/t_87654321-fake')
+    p.commit(name='untrusted', branch='other/t_87654321-fake')
+    run(p.repo, 'checkout', 'main')
+    run(p.repo, 'merge', '--no-ff', 'other/t_87654321-fake', '-m', 'Merge feature t_87654321')
+    run(p.repo, 'branch', '-D', 'other/t_87654321-fake')
+    run(p.repo, 'update-ref', '-d', 'refs/remotes/origin/other/t_87654321-fake')
+    head = run(p.repo, 'rev-parse', 'HEAD')
+    assert dict(zip(release.unpublished(p.repo, base, head), release.unpublished_tickets(p.repo, base, head, 'example'))) == {
+        'shared': None, 'untrusted': None}
+
+
 def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
     monkeypatch.setattr(subprocess, 'run', lambda *a, **k: pytest.fail('no command in the building stage'))
     assert api.view() == {'stage': 'building'}
@@ -402,10 +630,101 @@ def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
     assert api.client.get('/overview').json()['releases'] == {}
 
 
+def test_api_named_deliverables_and_cli_draft(api, tmp_path):
+    (api.project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0'}, 'desktop': {'test': 'exit 0'}}}}))
+    sha = api.project.commit('1.0.0')
+    url = '/projects/example/release'
+    assert api.client.get(url + '/deliverables').json() == {'deliverables': ['web', 'desktop']}
+    assert api.client.post(url + '/stage', params={'deliverable': 'missing'}, json={'stage': 'testers'}).status_code == 422
+    for name in ('web', 'desktop'):
+        response = api.client.post(url + '/stage', params={'deliverable': name}, json={'stage': 'testers'})
+        assert response.status_code == 200, response.text
+    ctx = SimpleNamespace(services=SimpleNamespace(profile_home=Path(os.environ['HERMES_HOME'])))
+    notes = tmp_path / 'notes'
+    notes.write_text('First')
+    args = {'slug': 'example', 'deliverable': 'web', 'changelog_file': str(notes), 'commit': sha}
+    assert load_cli().release_draft(ctx, args) == 'Draft ready: 1.0.0'
+    assert api.client.get(url, params={'deliverable': 'web'}).json()['pending']['version'] == '1.0.0'
+    assert api.client.get(url, params={'deliverable': 'desktop'}).json()['pending'] is None
+    assert api.client.get(url, params={'deliverable': '../web'}).status_code == 422
+
+
+def test_api_named_publication_and_back_do_not_change_other_deliverable(api):
+    (api.project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0'}, 'desktop': {'test': 'exit 0'}}}}))
+    first = api.project.commit('1.0.0')
+    url = '/projects/example/release'
+    def post(name, action, body):
+        response = api.client.post(f'{url}/{action}', params={'deliverable': name}, json=body)
+        assert response.status_code == 200, response.text
+        return response.json()
+    def publish(name, sha):
+        release.draft(api.project.state, 'example', 'Notes', commit=sha, deliverable=name)
+        post(name, 'publish', {'sha': sha, 'changelog': 'Notes'})
+        for _ in range(100):
+            state = api.client.get(url, params={'deliverable': name}).json()
+            if state['pending'] is None:
+                return state
+            assert state['pending']['status'] != 'failed', state
+            time.sleep(.1)
+        pytest.fail('publication did not finish')
+    for name in ('web', 'desktop'):
+        post(name, 'stage', {'stage': 'testers'})
+        publish(name, first)
+    second = api.project.commit('2.0.0')
+    publish('web', second)
+    desktop = api.client.get(url, params={'deliverable': 'desktop'}).json()
+    assert post('web', 'back', {'version': '1.0.0'})['stable'] == '1.0.0'
+    assert api.client.get(url, params={'deliverable': 'desktop'}).json() == desktop
+    assert api.project.ref('refs/heads/pilotage/desktop/stable') == first
+
+
+def test_named_versions_use_independent_version_files(project):
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0', 'version_file': 'web/VERSION'},
+        'desktop': {'test': 'exit 0', 'version_file': 'desktop/VERSION'}}}}))
+    for name, version in (('web', '1.0.0'), ('desktop', '3.0.0')):
+        (project.repo / name).mkdir()
+        (project.repo / name / 'VERSION').write_text(version)
+    sha = project.commit()
+    for name, version in (('web', '1.0.0'), ('desktop', '3.0.0')):
+        release.set_stage(project.state, 'example', 'testers', str(project.repo), deliverable=name)
+        assert release.draft(project.state, 'example', 'First', commit=sha, deliverable=name)['pending']['version'] == version
+        with release.project_lock(project.state, 'example', deliverable=name):
+            assert release.publish(project.state, 'example', deliverable=name)['pending'] is None
+        assert project.ref(f'refs/tags/pilotage/{name}/v{version}^{{}}') == sha
+
+
+def test_api_prepare_invalid_named_version_file_returns_error(api):
+    (api.project.repo / 'pilotage.json').write_text(json.dumps({'release': {'deliverables': {
+        'web': {'test': 'exit 0', 'version_file': '../VERSION'}}}}))
+    api.project.commit('1.0.0')
+    url = '/projects/example/release'
+    assert api.client.post(url + '/stage', params={'deliverable': 'web'}, json={'stage': 'testers'}).status_code == 200
+    response = api.client.post(url + '/prepare', params={'deliverable': 'web'}, json={})
+    assert response.status_code == 422
+    assert 'version_file' in response.text
+    assert not cards()
+
+
+def test_api_commit_links(api, monkeypatch):
+    api.post('stage', {'stage': 'testers'})
+    sha = api.project.commit('0.2.0')
+    api.project.released(sha)
+    backend = sys.modules['pilotage_test_api'].pilotage_release
+    original = backend.git
+    def git(folder, *args, **kwargs):
+        return 'git@github.com:Example/drive.git' if args == ('remote', 'get-url', 'origin') else original(folder, *args, **kwargs)
+    monkeypatch.setattr(backend, 'git', git)
+    view = api.view()
+    assert view['stable_url'] == view['main_url'] == f'https://github.com/Example/drive/commit/{sha}'
+
+
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
-    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'stable': None, 'news': True,
-                    'pending': None, 'previous': None, 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
+    assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_sha': api.project.ref('refs/heads/main'), 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
+                    'pending': None, 'unpublished': [], 'unpublished_tickets': [], 'previous': None, 'history': [], 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
     pending = api.post('prepare')['pending']
     sha = api.project.commit(name='later')
@@ -415,7 +734,7 @@ def test_api_prepare_draft_revise_cancel(api):
     assert card.project_id and len(card.body.split()) < 220
     assert pending['language'] == 'fr' and 'changelog écrit en français pour les testeurs' in card.body
     assert api.post('language', {'language': 'en'})['pending']['language'] == 'fr'
-    api.post('language', {'language': 'de'}, status=422)
+    api.post('language', {'language': 'es'}, status=422)
     assert 'hermes -p default pilotage draft example --changelog-file' in card.body
     assert pending['status'] == 'drafting' and pending['version'] == '0.1.0'
     assert [s['state'] for s in pending['steps']] == ['waiting'] * 3 and [s['key'] for s in pending['steps']] == list(release.STEPS)
@@ -443,6 +762,15 @@ def test_api_language_survives_stage_changes(api):
     pending = api.post('prepare')['pending']
     assert pending['language'] == 'en'
     assert 'changelog écrit en anglais pour les testeurs' in cards()[0].body
+    assert api.post('language', {'language': 'de'})['language'] == 'de'
+
+
+def test_german_release_messages():
+    assert release.message('card_title', 'de', name='Example') == 'Meilenstein für Example entwerfen'
+    body = release.message('card_body', 'de', folder='/tmp/p', range='v1..v2',
+                           log_language=release.message('language_de', 'de'), sha='abc', branch='main',
+                           profile='default', slug='example')
+    assert 'geschrieben auf Deutsch' in body and 'zum Ausprobieren auf Deutsch' in body
 
 
 def test_api_publish_once_then_back(api):
@@ -459,6 +787,7 @@ def test_api_publish_once_then_back(api):
     view = wait_published(api)
     assert view['pending'] is None and api.project.runs.read_text() == 'x'
     assert (view['stable'], view['news'], view['published']['changelog']) == ('0.1.0', False, 'Edited')
+    assert view['history'] == [{'version': '0.1.0', 'sha': sha, 'changelog': 'Edited', 'at': view['history'][0]['at']}]
     api.post('prepare', status=409)
     (api.project.repo / 'VERSION').write_text('0.2.0')
     second = api.project.commit(name='second')

@@ -1,5 +1,5 @@
 # All settings are optional; the values below are the defaults.
-language: en                 # en | fr
+language: en                 # en | fr | de
 timezone: null               # IANA zone; null uses the server's local zone
 share_profiles: false        # true: indicators, session reads, events and milestone drafts cover every profile of this install; read from the Hermes root's file only
 goals:                       # targets of the indicators; null removes one

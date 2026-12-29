@@ -19,7 +19,7 @@ const change = (action,params) => { sent.push({action,...structuredClone(params)
 plugin.register({onDispose(){},registerMany(){},storage:{get:(k,d)=>d,set(){}},rest:async(p,opt)=>{const key=p.split('?')[0];
 if(key==='/queue/slots'){const {action,...params}=opt.body;if(window.hold)await new Promise(resolve=>{window.release=resolve;});return change(action,params);}
 if(key==='/config')return {language:q.get('lang')||'en',timezone:'UTC',queue_view:'Queue',modules:{products:false,requests:false}};
-if(key==='/overview')return {generated_at:now,counts:{running:7,review:2},projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
+if(key==='/overview')return {generated_at:now,counts:{running:7,ready:1,review:2},projets:[],a_toi:[],a_trier:[],hors_projet:[],de_cote:[],projects:[],boards:{},profiles:[]};
 if(key==='/queue'){if(window.gone)throw new Error('Hermes gateway unavailable');const work=Array.from({length:desk.running},(_,i)=>card(i));return {house:{work,ready:[card(30)],mine:[],blocked:[],scheduled:{next:[],more:0},done:[]},limit:{max:desk.limit,max_spawn:desk.block?0:desk.limit,per_profile:null,advised:null,interval:60,editable:!q.has('managed')},slots:structuredClone(desk),running:{total:work.length,by_project:[]},counts:{running:work.length,ready:1},ready:[],stale:[],quota:[]};}
 if(key==='/metrics')return {window:{livraisons:0,attentes:0,essais:0},days:7,curve:[],projects:[]};
 return {};}});createRoot(document.getElementById('root')).render(React.createElement(Body));`;
@@ -96,7 +96,7 @@ return {};}});createRoot(document.getElementById('root')).render(React.createEle
     p = await open(390, 'lang=fr'); await button(p).click(); await mode(p, 'auto').click(); await foot(p).getByRole('button',{name:'Appliquer'}).click(); await p.waitForFunction(() => document.querySelector('.slots-open').innerText.includes('· Auto'));
     assert.equal(await p.locator('.queue-section>.house-head>.btn').evaluateAll(l => new Set(l.map(e => Math.round(e.getBoundingClientRect().top))).size), 1); await fits(p); await p.close();
     for (const [view, what] of [['desks', '.slots-panel'], ['large', '.house-dialog']]) { p = await open(1280); await p.evaluate(v => { location.hash = '#/pilotage?queue=' + v; }, view); await p.locator(what).waitFor(); await p.reload(); await p.locator(what).waitFor(); await p.keyboard.press('Escape'); await p.locator(what).waitFor({state:'detached'}); assert(!(await p.evaluate(() => location.hash)).includes('queue=')); await p.close(); }
-    p = await open(1280, 'managed=1'); assert.equal(await button(p).count(), 0); assert((await p.locator('.rack-counts').innerText()).replace(/\s+/g, ' ').includes('7 in progress 2 in review')); await p.close();
+    p = await open(1280, 'managed=1'); assert.equal(await button(p).count(), 0); for (const label of ['7 in progress', '1 queued', '2 in review']) assert.equal(await p.locator(`.rack-counts > span[aria-label="${label}"]`).count(), 1); await p.close();
     console.log('desks setting in the browser: ok');
   } catch (e) { for (const c of browser.contexts()) for (const q of c.pages()) console.error(q.errors, (await q.locator('.queue-section').innerText()).slice(0, 1500), await q.evaluate(() => [desk, sent.length])); throw e; } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

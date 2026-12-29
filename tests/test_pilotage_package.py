@@ -106,12 +106,27 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.70.0'
+    assert version == '3.80.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()
     # The API reports the manifest version: the page compares it with its own (« Version x disponible »).
     assert json.loads((PKG / "dashboard" / "manifest.json").read_text())["version"] == version
+
+
+def test_release_needs_readme_visuals_checked(tmp_path):
+    import subprocess, sys
+    release = json.loads((PKG / 'pilotage.json').read_text())['release']
+    assert 'tests/check_release_visuals.py' in release['test']
+    (tmp_path / 'docs/img').mkdir(parents=True)
+    (tmp_path / 'plugin.yaml').write_text('version: 1.2.0\n')
+    (tmp_path / 'README.md').write_text('![v](https://img.shields.io/badge/version-1.2.0-blue)')
+    check = lambda: subprocess.run([sys.executable, str(PKG / 'tests/check_release_visuals.py'), str(tmp_path)],
+                                   capture_output=True, text=True)
+    (tmp_path / 'docs/img/VERSION').write_text('1.1.0\n')
+    assert 'not checked for 1.2.0' in check().stderr
+    (tmp_path / 'docs/img/VERSION').write_text('1.2.0\n')
+    assert check().returncode == 0
 
 
 def test_package_declares_sdk_plugin():
@@ -164,6 +179,7 @@ def test_page_uses_the_host_theme_only():
     css = page.split("const CSS", 1)[1]
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b", css)
     assert "var(--ui-text-primary" in css
+    assert '.pilotage .release-dot.is-live{background:var(--ok);border-color:var(--ok)}' in css
 
 
 def test_page_radii_follow_the_host():
@@ -241,7 +257,7 @@ def test_counted_words_agree_with_their_number():
     js = (PKG / "desktop" / "plugin.js").read_text()
     assert "t('metricRetries' + plural(m.reprises)" in js
     assert "t('metricWaitingSub' + plural(m.attentes)" in js
-    for lang in ("en", "fr"):
+    for lang in ("en", "fr", "de"):
         block = js.split(f"\n    {lang}: {{", 1)[1].split("\n    }", 1)[0]
         keys = dict(re.findall(r"(\w+):[\"']((?:[^\"'\\]|\\.)*)[\"']", block))
         for key, text in keys.items():
@@ -251,6 +267,7 @@ def test_counted_words_agree_with_their_number():
         expected = {
             'fr': {'queueAgentsOne': '{running} agent au travail', 'queueAgentsOther': '{running} agents au travail', 'queueQueuedZero': 'aucune carte en file', 'queueQueuedOne': '{ready} carte en file', 'queueQueuedOther': '{ready} cartes en file'},
             'en': {'queueAgentsOne': '{running} agent at work', 'queueAgentsOther': '{running} agents at work', 'queueQueuedZero': 'no cards queued', 'queueQueuedOne': '{ready} card queued', 'queueQueuedOther': '{ready} cards queued'},
+            'de': {'queueAgentsOne': '{running} Agent arbeitet', 'queueAgentsOther': '{running} Agenten arbeiten', 'queueQueuedZero': 'keine Karte in der Warteschlange', 'queueQueuedOne': '{ready} Karte in der Warteschlange', 'queueQueuedOther': '{ready} Karten in der Warteschlange'},
         }
         for key, value in expected[lang].items():
             assert keys[key] == value
@@ -917,3 +934,31 @@ const ask = context => { vm.runInNewContext(code + '\nthis.ask = requestSync;', 
 })().catch(e => { console.error(e); process.exit(1); });
 """
     subprocess.run(['node', '-e', script, str(PKG / 'desktop' / 'plugin.js')], check=True)
+
+
+def test_german_locale_matches_the_source_keys():
+    import importlib.util
+
+    def block(text, lang):
+        return '{' + text.split(f"\n    {lang}: {{", 1)[1].split("\n    }", 1)[0]
+
+    def keys_and_placeholders(text, lang):
+        pattern = re.compile(r"""(?:^|[,{]\s*)(?:"(\w+)"|(\w+))\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")""")
+        pairs = [(m.group(1) or m.group(2), m.group(3) if m.group(3) is not None else m.group(4))
+                 for m in pattern.finditer(block(text, lang))]
+        assert pairs and all(value for _, value in pairs), lang
+        return {key: sorted(re.findall(r"\{\w+\}", value)) for key, value in pairs}
+
+    for file in ('desktop/plugin.js', 'dashboard/dist/index.js'):
+        text = (PKG / file).read_text()
+        source, german = keys_and_placeholders(text, 'en'), keys_and_placeholders(text, 'de')
+        assert set(german) == set(source), file
+        assert all(german[key] == source[key] for key in source), file
+
+    spec = importlib.util.spec_from_file_location('pilotage_messages_de', PKG / 'dashboard/pilotage_messages.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    source, german = module.MESSAGES['en'], module.MESSAGES['de']
+    assert set(german) == set(source)
+    assert all(sorted(re.findall(r'\{\w+\}', german[key])) == sorted(re.findall(r'\{\w+\}', source[key])) for key in source)
+    assert all(german.values())

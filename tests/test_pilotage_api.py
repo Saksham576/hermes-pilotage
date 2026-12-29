@@ -69,6 +69,21 @@ def post(client, action, task, **kwargs):
     return client.post('/' + action, json={'board': 'default', 'task_id': task, **kwargs})
 
 
+def test_overview_queue_count_matches_queue_including_unassigned(env):
+    client, pid = env
+    create(title='Ready with project', project_id=pid)
+    create(title='Ready without project')
+    running = create(title='Running')
+    blocked = create(title='Blocked')
+    todo = create(title='Todo')
+    with kbc.connect_closing(board='default') as conn:
+        for task, status in ((running, 'running'), (blocked, 'blocked'), (todo, 'todo')):
+            conn.execute('UPDATE tasks SET status=? WHERE id=?', (status, task))
+    overview = client.get('/overview').json()
+    queue = client.get('/queue').json()
+    assert overview['counts']['ready'] == queue['counts']['ready'] == 2
+
+
 def test_house_lists(env):
     client, pid = env
     home = Path(os.environ['HERMES_HOME'])
@@ -574,6 +589,32 @@ def test_overview_recent_frise_preserves_full_history(env):
     assert {i['text'] for d in days for i in d['items']} == {'Delivery 0', 'Delivery 1'}
     old = (now - timedelta(days=3)).date().isoformat()
     assert [i['text'] for i in client.get('/history?day=' + old).json()['items']] == ['Delivery 3']
+
+
+def test_delivery_without_a_project_is_news_and_history(env):
+    # A fresh install has no project: its first delivered card still shows.
+    client, pid = env
+    with projects_db.connect_closing() as conn:
+        projects_db.delete_project(conn, pid)
+    now = int(time.time())
+    tid = create(title='First card', assignee='builder')
+    with kbc.connect_closing(board='default') as conn:
+        conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (now, tid))
+        conn.execute("INSERT INTO task_runs(task_id,profile,status,started_at,ended_at,summary) VALUES(?,?,?,?,?,?)", (tid,'builder','done',now,now,'Le site est en ligne.'))
+    day = client.get('/overview').json()['hors_projet_frise'][0]
+    assert [(i['task_id'], i['text']) for i in day['items']] == [(tid, 'Le site est en ligne.')]
+    items = client.get('/history').json()['items']
+    assert [(i['task_id'], i['text'], i['project']) for i in items] == [(tid, 'Le site est en ligne.', {'slug': '', 'name': 'Hors projet'})]
+
+
+def test_history_project_filter_leaves_out_cards_without_a_project(env):
+    client, pid = env
+    with kbc.connect_closing(board='default') as conn:
+        for title, project in [('In project', pid), ('Loose', None)]:
+            tid = kb.create_task(conn, title=title, project_id=project, assignee='builder')
+            conn.execute("UPDATE tasks SET status='done', completed_at=? WHERE id=?", (int(time.time()), tid))
+    assert len(client.get('/history').json()['items']) == 2
+    assert [i['text'] for i in client.get('/history?project=recipe-box').json()['items']] == ['In project']
 
 
 def test_frise_keeps_every_delivery_of_a_day(env):
@@ -1216,7 +1257,7 @@ def test_overview_counts_cards_by_state_per_project(env):
     assert data['done_days'] == 7
     assert data['projets'][0]['counts'] == {'running': 1, 'review': 1, 'ready': 2, 'blocked': 2, 'done': 1}
     # The page's « in progress »: agents at work, the same number as the queue's; reviews apart.
-    assert data['counts'] == {'running': 1, 'review': 1}
+    assert data['counts'] == {'running': 1, 'review': 1, 'ready': 1}
     assert client.get('/queue').json()['running']['total'] == 1
     assert [c['text'] for c in data['projets'][0]['en_cours']] == ['run'] and [c['text'] for c in data['projets'][0]['review']] == ['rev']
     wide = client.get('/overview?done_days=30').json()
