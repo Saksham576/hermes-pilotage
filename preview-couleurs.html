@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Couleurs des compteurs — aperçu</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #16151d; color: #eeeaf5; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 580px; margin: 0 auto; padding: 28px 20px; }
+  h1 { margin: 0 0 6px; font-size: 22px; }
+  p { color: #b6b0c1; margin: 0 0 20px; }
+  fieldset { margin: 0; padding: 0; border: 0; }
+  legend, label[for="commentaire"] { display: block; margin-bottom: 10px; font-weight: 600; }
+  .choices { display: flex; gap: 8px; margin-bottom: 18px; }
+  .choices label { flex: 1; cursor: pointer; }
+  .choices input { position: absolute; opacity: 0; }
+  .choices span { display: block; padding: 9px; text-align: center; border: 1px solid #494252; border-radius: 7px; background: #211e29; }
+  .choices input:checked + span { border-color: #b9a2ff; background: #3a304d; color: white; }
+  .choices input:focus-visible + span { outline: 3px solid #e6d9ff; outline-offset: 3px; }
+  .preview { --grey: #a7a3ad; --blue: #83b4e9; --red: #e28d96; --green: #83c6a0; }
+  main:has(#b:checked) .preview { --grey: #c0bbc6; --blue: #9ac5f2; --red: #eea2aa; --green: #9bd5b2; }
+  main:has(#c:checked) .preview { --grey: #8f8b96; --blue: #6ea3dc; --red: #d77883; --green: #6eb78c; }
+  .strip-home { display: block; max-width: 400px; padding: 12px; border: 1px solid #423a4a; border-left: 3px solid #ad8cf0; border-radius: 8px; background: #24202c; }
+  .strip-home > strong { display: block; font-size: 19px; font-weight: 600; }
+  .rack-counts { display: grid; grid-auto-flow: column; grid-auto-columns: auto; justify-content: space-between; gap: 4px; margin-top: 10px; }
+  .rack-counts span { display: grid; min-width: 0; }
+  .rack-counts b { font-size: 22px; font-weight: 600; line-height: 1.1; }
+  .rack-counts small { font-size: 12px; line-height: 1.25; color: #c4bdce; white-space: normal; }
+  .rack-counts span:nth-child(1) b { color: var(--grey); }
+  .rack-counts span:nth-child(2) b { color: var(--blue); }
+  .rack-counts span:nth-child(3) b { color: #b69af4; }
+  .rack-counts span:nth-child(4) b { color: var(--red); }
+  .rack-counts span:nth-child(5) b { color: var(--green); }
+  .more { display: block; margin-top: 10px; color: #c4bdce; font-size: 12px; }
+  .note { margin: 16px 0 24px; font-size: 13px; }
+  textarea { width: 100%; min-height: 90px; padding: 10px; border: 1px solid #61586c; border-radius: 7px; background: #211e29; color: #fff; font: inherit; resize: vertical; }
+  textarea:focus-visible { outline: 3px solid #e6d9ff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Couleurs des compteurs</h1>
+  <p>Choisis une nuance pour comparer le même bloc.</p>
+  <fieldset>
+    <legend>Variante</legend>
+    <div class="choices">
+      <label><input id="a" type="radio" name="variante" value="A" checked><span>A · équilibrée</span></label>
+      <label><input id="b" type="radio" name="variante" value="B"><span>B · claire</span></label>
+      <label><input id="c" type="radio" name="variante" value="C"><span>C · douce</span></label>
+    </div>
+  </fieldset>
+  <div class="preview">
+    <section class="strip-home" aria-label="Aperçu des compteurs">
+      <strong>Vue d’ensemble</strong>
+      <div class="rack-counts">
+        <span><b>57</b><small>à trier</small></span>
+        <span><b>1</b><small>en file</small></span>
+        <span><b>10</b><small>en cours</small></span>
+        <span><b>4</b><small>à toi</small></span>
+        <span><b>25</b><small>livrées</small></span>
+      </div>
+      <span class="more">Tableau de départ · Dernières nouvelles →</span>
+    </section>
+  </div>
+  <p class="note">Chiffres fictifs. Le violet reste identique entre les variantes ; sa teinte dépend du thème dans l’application.</p>
+  <label for="commentaire">Commentaire facultatif</label>
+  <textarea id="commentaire" placeholder="Une remarque sur les couleurs ?"></textarea>
+  <p class="note">Aperçu local : la sélection et le commentaire ne sont pas envoyés ni enregistrés.</p>
+</main>
+</body>
+</html>
