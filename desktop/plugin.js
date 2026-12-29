@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.80.3'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.81.0'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2900,7 +2900,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     en: {
       plannedModel:'Planned model', modelsUsed:'Models used', modelsByRun:'By run', modelTurnOne:'{count} turn', modelTurnOther:'{count} turns', modelTokens:'{count}\u00a0tokens', modelEffort:'effort {effort}', thinkingLight:'Light thinking', thinkingNormal:'Normal thinking', thinkingIntense:'Intense thinking', thinkingSetting:'set to {effort}', modelNotMeasured:'Model not measured', modelReadFailed:'Could not read models',
       indTrend:'Trend', indTrendDays:'last {days} days', indTrendToday:'today, so far', indTrendFew:'Not enough measured days yet: {labels}.', indTrendUsage:'Tokens are counted on the day usage was first seen.',
-      rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days',
+      rackUpdating:'updating…', indBrushOne:'{count} day', indBrushOther:'{count} days', activityWork:'{count} at work', activityMineOne:'{count} waiting on you', activityMineOther:'{count} waiting on you', activityTitle:'Pilotage: cards of {profile}',
       queueDetails:'Queue details',
       queueUnassignedWarning:'No profile assigned to this ready card',
       indOwnProfile:'Sessions, questions and approvals of this profile only; tokens and cost per card need every profile. To count the others too, set share_profiles in pilotage.yaml.',
@@ -2949,7 +2949,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     fr: {
       plannedModel:'Modèle prévu', modelsUsed:'Modèles utilisés', modelsByRun:'Par passage', modelTurnOne:'{count} tour', modelTurnOther:'{count} tours', modelTokens:'{count}\u00a0tokens', modelEffort:'effort {effort}', thinkingLight:'Réflexion légère', thinkingNormal:'Réflexion normale', thinkingIntense:'Réflexion intense', thinkingSetting:'réglage\u00a0{effort}', modelNotMeasured:'Modèle non mesuré', modelReadFailed:'Lecture des modèles impossible',
       indTrend:'Évolution', indTrendDays:'{days} derniers jours', indTrendToday:'aujourd’hui, en cours', indTrendFew:'Pas encore assez de jours mesurés : {labels}.', indTrendUsage:'Les tokens sont comptés le jour où leur usage est apparu.',
-      rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours',
+      rackUpdating:'mise à jour…', indBrushOne:'{count} jour', indBrushOther:'{count} jours', activityWork:'{count} au travail', activityMineOne:'{count} à toi', activityMineOther:'{count} à toi', activityTitle:'Pilotage : cartes de {profile}',
       queueDetails:'Détails de la file',
       queueUnassignedWarning:'Aucun profil assigné à cette carte prête',
       indOwnProfile:'Sessions, questions et accords de ce profil seulement ; tokens et coût par carte demandent tous les profils. Pour compter aussi les autres, règle share_profiles dans pilotage.yaml.',
@@ -2999,7 +2999,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       indOwnProfile:'Nur Sitzungen, Fragen und Freigaben dieses Profils; Tokens und Kosten pro Karte brauchen alle Profile. Um auch die anderen zu zählen, setze share_profiles in pilotage.yaml.',
       plannedModel:'Geplantes Modell', modelsUsed:'Verwendete Modelle', modelsByRun:'Pro Lauf', modelTurnOne:'{count} Runde', modelTurnOther:'{count} Runden', modelTokens:'{count} Token', modelEffort:'Aufwand {effort}', thinkingLight:'Leichtes Denken', thinkingNormal:'Normales Denken', thinkingIntense:'Intensives Denken', thinkingSetting:'gesetzt auf {effort}', modelNotMeasured:'Modell nicht gemessen', modelReadFailed:'Modelle konnten nicht gelesen werden',
       indTrend:'Verlauf', indTrendDays:'letzte {days} Tage', indTrendToday:'heute, bisher', indTrendFew:'Noch nicht genug gemessene Tage: {labels}.', indTrendUsage:'Tokens zählen an dem Tag, an dem ihre Nutzung erstmals gesehen wurde.',
-      rackUpdating:'wird aktualisiert…', indBrushOne:'{count} Tag', indBrushOther:'{count} Tage',
+      rackUpdating:'wird aktualisiert…', indBrushOne:'{count} Tag', indBrushOther:'{count} Tage', activityWork:'{count} bei der Arbeit', activityMineOne:'{count} wartet auf dich', activityMineOther:'{count} warten auf dich', activityTitle:'Pilotage: Karten von {profile}',
       queueDetails:'Details der Warteschlange',
       queueUnassignedWarning:'Dieser bereiten Karte ist kein Profil zugewiesen',
       indTitle:'Indikatoren', indEyebrow:'DIE AUTONOMIE', indMissedOne:'{count} Ziel verpasst', indMissedOther:'{count} Ziele verpasst', indMissed:'verpasst', indDelivery:'Lieferung', indAutonomy:'Autonomie', indFlow:'Ablauf', indGoals:'Ziele', indWithout:'Ohne dich geliefert', indRequests:'Anfragen ohne Eingreifen', indParallel:'Durchschnittliche Parallelität', indTokens:'Tokens pro gelieferter Karte', indDelivered:'Gelieferte Karten', indApprovals:'Manuelle Freigaben', indCorrection:'Korrekturrate', indBlocked:'Blockiert, während nichts anderes läuft', indRelaunch:'Median bis zur Wiederaufnahme', indCost:'Kosten pro abgeschlossener Karte', indOf:'{n} von {total} Karten', indCompleted:'{completed} abgeschlossen, Fragen eingeschlossen · {abandoned} verworfen', indTasks:'Chats und geplante Aufgaben eingeschlossen', indPrice:'entspricht dem API-Preis', indRequestCount:'Anfragen', indRequestOne:'{count} Anfrage', indRequestOther:'{count} Anfragen', indFollowOne:'{count} Folgenachricht', indFollowOther:'{count} Folgenachrichten', indWaitOne:'{count} wartet auf dich', indWaitOther:'{count} warten auf dich', indRelaunchOne:'{count} Wiederaufnahme', indRelaunchOther:'{count} Wiederaufnahmen', indUnanswered:'{count} unbeantwortet', indDenied:'{count} abgelehnt', indSince:'gemessen seit {date}', indComputed:'berechnet um {time}', indUpdating:'wird aktualisiert', indBefore:'vorher: {value}', indGoal:'Ziel {op} {value}', indProject:'Projekt', indCards:'Karten', indCard:'Karte', indResult:'Ergebnis', indWhen:'Wann', indRuns:'Läufe', indAgentTime:'Agentenzeit', indTokenLabel:'Tokens', indCostLabel:'Kosten', indDeliveredResult:'Geliefert', indQuestion:'Frage', indAbandoned:'Verworfen', indShowAll:'Alle anzeigen ({count})', indShowLatest:'Die {count} neuesten anzeigen', indRepeated:'Freigaben, die du wiederholst', indNoRepeated:'Keine wiederholten Freigaben.', indRule:'Regel', indChoice:'Wahl', indTimes:'Mal', indLast:'Zuletzt', indIndicator:'Indikator', indPeriod:'Zeitraum', indPrevious:'Vorher', indGoalLabel:'Ziel', indStatus:'Status', indReached:'Erreicht', indImprove:'Zu verbessern', indNotMeasured:'Nicht gemessen', indGoalConfig:'Ziele stehen in pilotage.yaml, Abschnitt goals.', indErrors:'Ein Teil der Daten konnte nicht gelesen werden: {errors}.', indHowDelivery:'Eine gelieferte Karte ist eine abgeschlossene Karte, die keine Frage an dich ist.|Ohne dich: Die Karte hat nie auf dich gewartet und trägt keinen Kommentar von dir.|Tokens pro Karte: Alle Tokens des Zeitraums, Chats und geplante Aufgaben eingeschlossen, geteilt durch die gelieferten Karten.|Kosten: Was die Läufe der Karte zum API-Preis kosten würden, Abos eingeschlossen, im Schnitt über alle abgeschlossenen Karten, Fragen eingeschlossen.', indHowAutonomy:'Eine Anfrage gilt als ohne Eingreifen erledigt, wenn der Agent dir keine Frage gestellt und keine Freigabe verlangt hat.|Eine unbeantwortete Freigabe bis zum Ablauf zählt nicht als Freigabe.|Korrekturrate: Der Anteil deiner Folgenachrichten, die den Agenten korrigieren („nein“, „falsch“, „zurück“…).|Gespeichert werden nur Datum, Regel und deine Wahl, nie der Befehl.', indHowFlow:'Parallelität: Die mittlere Anzahl arbeitender Agenten über die Zeit, in der mindestens einer arbeitet.|Blockiert: Eine Frage oder Freigabe ist offen, während kein Agent arbeitet.|Wiederaufnahme: Die Zeit zwischen dem Ende einer Agentenantwort und deiner nächsten Nachricht zum selben Thema, bis zu vier Stunden.', indHowGoals:'Ein Ziel ist über den gewählten Zeitraum erreicht oder verpasst; der vorherige hat dieselbe Dauer.', indRequestsShort:'Ohne Eingreifen', indFailed:'Die Indikatoren konnten nicht berechnet werden.', indErrorSessions:'Sitzungen', indErrorBoards:'Boards', indErrorEvents:'Fragen und Freigaben', indErrorPricing:'Preise',
@@ -5078,6 +5078,51 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // GET /search answers projects and cards by title or t_ number (20 at most, no card body read);
   // the current project's New thread / New card come first. Arrows, Enter, Escape; same picker look as History.
   const SEARCH_KEYS = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '\u2325\u2318K' : 'Ctrl+Alt+K';
+  // Sidebar, under each agent's name: its cards at work and those waiting on the owner. One reading of
+  // /queue shared by every agent's line, refreshed every 30 s while the window is visible.
+  const agentCards = (data, profile) => {
+    const house = data && data.house || {}, own = list => (Array.isArray(list) ? list : []).filter(i => i.assignee === profile);
+    return {work:own(house.work), mine:own(house.mine)};
+  };
+  const activity = {data:null, subs:new Set(), timer:null};
+  function activityLoad() {
+    if (document.hidden) return;
+    // shortcut: a failed reading keeps the last counts on screen, upgrade if stale counts ever mislead
+    SDK.fetchJSON(API + 'queue').then(value => { activity.data = value; activity.subs.forEach(set => set(value)); }).catch(() => {});
+  }
+  function useActivity() {
+    const [data, setData] = useState(activity.data);
+    useEffect(() => {
+      activity.subs.add(setData);
+      if (activity.subs.size === 1) { activityLoad(); activity.timer = setInterval(activityLoad, 30000); document.addEventListener('visibilitychange', activityLoad); }
+      else setData(activity.data);
+      return () => {
+        activity.subs.delete(setData);
+        if (!activity.subs.size) { clearInterval(activity.timer); document.removeEventListener('visibilitychange', activityLoad); }
+      };
+    }, []);
+    return data;
+  }
+  function openAgentCard(item) {
+    const card = {board:item.board, task_id:item.task_id, title:item.title};
+    // The page already open gets the card directly: the host's navigation fires no hashchange it could read.
+    if (cardOpener) { host.navigate('/pilotage'); const open = cardOpener; setTimeout(() => open(card), 0); }
+    else host.navigate('/pilotage?card=' + encodeURIComponent(item.board + '~' + item.task_id));
+  }
+  function AgentActivity({profile, connectionId}) {
+    const data = useActivity(), {work, mine} = agentCards(data, profile);
+    // Two connected gateways can share a profile name: only the one this API answers for gets the line.
+    const active = host && typeof host.activeConnectionId === 'function' ? host.activeConnectionId() : null;
+    if (connectionId && active && connectionId !== active || !work.length && !mine.length) return null;
+    const row = (item, kind) => h('li',{key:kind + item.board + item.task_id},
+      h('button',{type:'button',className:'pa-' + kind,title:text(item.title),'aria-label':t('sheetOpen',{title:item.title}),onClick:() => openAgentCard(item)},
+        icon(kind === 'mine' ? 'toi' : 'running'),h('span',null,text(item.title))));
+    return h('details',{className:'pilotage-activity'},
+      h('summary',{title:t('activityTitle',{profile})},
+        work.length > 0 && h('span',{className:'pa-work'},icon('running'),t('activityWork',{count:work.length})),
+        mine.length > 0 && h('span',{className:'pa-mine'},icon('toi'),t('activityMine' + plural(mine.length),{count:mine.length}))),
+      h('ul',null,...mine.map(i => row(i,'mine')),...work.map(i => row(i,'work'))));
+  }
   let searchOpener = null, searchPending = false;
   function openSearch() {
     if (searchOpener) { searchOpener(); return; }
@@ -6145,6 +6190,24 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
 .pilotage .comms-project{max-width:160px}.pilotage .comms-hook .ico{display:inline-block;margin-right:6px;vertical-align:-2px}
 .pilotage .overview .deck-layout{margin:0 0 12px}.pilotage .overview .queue-section{margin-top:0}.pilotage .overview>.pulse{margin:0 0 20px}
 `;
+  // The agent line lives in the host's sidebar, outside .pilotage: it takes the host's own colours.
+  const CSS_ACTIVITY = `
+.pilotage-activity{font-size:12px;line-height:1.4;color:var(--ui-text-secondary,CanvasText)}
+.pilotage-activity summary{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-height:28px;cursor:pointer;list-style:none}
+.pilotage-activity summary::-webkit-details-marker{display:none}
+.pilotage-activity summary::after{content:'▸';margin-left:auto}
+.pilotage-activity[open] summary::after{content:'▾'}
+.pilotage-activity summary>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.pilotage-activity .ico{flex:none;width:14px;height:14px}
+.pilotage-activity .pa-work .ico{color:var(--ui-accent,LinkText)}
+.pilotage-activity .pa-mine,.pilotage-activity .pa-mine .ico{color:color-mix(in srgb,var(--ui-red,crimson) 80%,var(--ui-text-primary,CanvasText))}
+.pilotage-activity ul{list-style:none;margin:0;padding:0}
+.pilotage-activity li button{display:flex;align-items:center;gap:6px;width:100%;min-height:28px;padding:0;border:0;background:none;color:var(--ui-text-secondary,CanvasText);font:inherit;text-align:left;cursor:pointer}
+.pilotage-activity li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pilotage-activity summary:hover,.pilotage-activity li button:hover{color:var(--ui-text-primary,CanvasText)}
+.pilotage-activity :is(summary,button):focus-visible{outline:2px solid var(--ui-accent,LinkText);outline-offset:1px}
+@media(pointer:coarse){.pilotage-activity summary,.pilotage-activity li button{min-height:44px}}
+`;
   const CSS_TOUCH = `
 @media (pointer:coarse),(max-width:760px){
 .pilotage :is(button,a[href],select,input,textarea,[role=button],summary,[tabindex="0"]){min-height:44px !important;min-width:44px !important}
@@ -6235,13 +6298,15 @@ html[data-pilotage-resizing] .pilotage-scroll *{-webkit-user-select:none;user-se
 .pilotage.pilotage-request .ask-open{display:inline-flex}
 .pilotage.pilotage-request .ask-fab{pointer-events:auto}
 :has(+.pilotage-request){padding-bottom:140px !important}
-` + CSS_MARKS + CSS_LOADING + CSS_RELEASE + CSS_TOUCH;
+` + CSS_MARKS + CSS_LOADING + CSS_RELEASE + CSS_ACTIVITY + CSS_TOUCH;
     document.head.appendChild(style);
     ctx.onDispose(() => style.remove());
     ctx.registerMany([
       {id:'page', area:ROUTES_AREA, title:'Pilotage', data:{path:'/pilotage'}, render:() => h(Page)},
       {id:'nav', area:SIDEBAR_NAV_AREA, order:40, data:{codicon:'pulse', label:'Pilotage', path:'/pilotage'}}
     ]);
+    // Each agent's cards under its name in the chat sidebar; a host without that slot shows nothing.
+    if (sdk.SIDEBAR_PROFILE_GROUP_HEADER_AREA) ctx.registerMany([{id:'activity', area:sdk.SIDEBAR_PROFILE_GROUP_HEADER_AREA, data:{render:route => h(AgentActivity, route)}}]);
     // Quick search: ⌥⌘K / Ctrl+Alt+K through the host's shortcut registry (rebindable in its Shortcuts
     // panel) and one line in its Cmd+K palette. Older clients without the registry get a plain listener.
     const search = [];
