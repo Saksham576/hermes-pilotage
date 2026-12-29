@@ -7,6 +7,13 @@ from pathlib import Path
 PKG = Path(__file__).resolve().parent.parent
 
 
+def test_shipped_text_has_no_restart_commands():
+    forbidden = re.compile(r'\b(?:systemctl|reboot|launchctl)\b|\bgateway\s+restart\b|\bshutdown\s+-r\b', re.IGNORECASE)
+    for path in PKG.rglob('*'):
+        if path.is_file() and path.suffix in {'.py', '.js', '.json', '.yaml', '.sh'} and not any(part in {'tests', 'docs', '.git', '__pycache__'} for part in path.relative_to(PKG).parts):
+            assert not forbidden.search(path.read_text(encoding='utf-8')), str(path)
+
+
 def test_queue_house_browser():
     import os, shutil, subprocess
     import pytest
@@ -99,7 +106,7 @@ def test_package_has_both_halves_and_one_version():
     assert re.search(r"^name: pilotage$", yaml, re.M)
     version = re.search(r"^version: (\S+)$", yaml, re.M).group(1)
     js = (PKG / "desktop" / "plugin.js").read_text()
-    assert version == '3.79.1'
+    assert version == '3.80.0'
     assert 'function Queue(' in js and 'function CardSheet(' in js
     assert f"const VERSION = '{version}';" in js
     assert (PKG / "dashboard" / "plugin_api.py").is_file()

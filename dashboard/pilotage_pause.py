@@ -12,10 +12,10 @@ def _note():
     try:
         if _config.read_kanban(_config.root_of(_config.home()) / 'config.yaml').get('max_spawn') != 0:
             return None
-        script = Path(__file__).with_name('pilotage_restart.py').resolve()
+        script = Path(__file__).with_name('pilotage_block.py').resolve()
         return ('Kanban pause active: kanban.max_spawn is 0, so no new card starts and '
                 '`hermes kanban dispatch` reporting "Spawned: 0" is expected. Running cards finish normally. '
-                'The desks were blocked in Pilotage or a restart is being prepared; this is not a fault: '
+                'The desks were blocked in Pilotage or by hand; this is not a fault: '
                 'do not debug it and do not change max_spawn. For a throwaway board only, use '
                 f'`hermes kanban dispatch --max 1`. Read the state with `python {script}`.')
     except Exception:

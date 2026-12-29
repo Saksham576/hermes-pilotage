@@ -28,7 +28,7 @@ def setup(ctx):
     home = ctx.services.profile_home
     for config in (pause._config, events._paths, sync._config):
         config.host_home = lambda: home
-    recorder = events.EventRecorder()
+    recorder = events.EventRecorder(home)
     ctx.on_cleanup(recorder.close)
 
 
@@ -92,7 +92,7 @@ def _refusal(exc):
 @plugin.cli_command('pilotage stage', arguments=(CliArgument('slug'), CliArgument('--deliverable')))
 def release_stage(ctx, args):
     try:
-        return _release().read(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'], args.get('deliverable'))['stage']
+        return _release().read(sync._config.data_dir(ctx.services.profile_home), args['slug'], args.get('deliverable'))['stage']
     except (OSError, ValueError) as exc:
         return _refusal(exc)
 
@@ -100,7 +100,7 @@ def release_stage(ctx, args):
 @plugin.cli_command('pilotage preview', arguments=(CliArgument('slug'), CliArgument('--commit'), CliArgument('--folder'), CliArgument('--deliverable')))
 def release_preview(ctx, args):
     try:
-        version, url = _release().preview(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'],
+        version, url = _release().preview(sync._config.data_dir(ctx.services.profile_home), args['slug'],
                                           args.get('folder'), args.get('commit'), args.get('deliverable'))
         return f'Preview online: {version} {url}'
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -114,7 +114,7 @@ def release_draft(ctx, args):
         if not args.get('changelog_file'):
             raise ValueError('--changelog-file is required')
         changelog = Path(args['changelog_file']).read_text(encoding='utf-8')
-        state = _release().draft(sync._config.shared_dir(root=ctx.services.profile_home), args['slug'], changelog,
+        state = _release().draft(sync._config.data_dir(ctx.services.profile_home), args['slug'], changelog,
                                  args.get('try') or (), args.get('commit'), args.get('release_version'), args.get('deliverable'))
         return f"Draft ready: {state['pending']['version']}"
     except (OSError, ValueError, subprocess.SubprocessError) as exc:

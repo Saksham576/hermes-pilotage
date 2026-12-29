@@ -172,6 +172,8 @@ def test_capability_metrics_do_not_count_owner_wait(env):
 def test_house_activity_from_state_db(env):
     import sqlite3
     client, _ = env
+    config = Path(os.environ['PILOTAGE_CONFIG'])  # another profile's store is read only when shared
+    config.write_text(config.read_text(encoding='utf-8') + 'share_profiles: true\n', encoding='utf-8')
     root = kb.kanban_home()
     db = root / 'profiles' / 'alex' / 'state.db'
     db.parent.mkdir(parents=True, exist_ok=True)

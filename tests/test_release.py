@@ -453,7 +453,7 @@ def test_real_hermes_draft_release_version(tmp_path):
 
 def test_cli_stage_and_draft(tmp_path, monkeypatch):
     home = tmp_path / 'root' / 'profiles' / 'alex'
-    state = tmp_path / 'root' / 'plugin-data' / 'pilotage'
+    state = home / 'plugin-data' / 'pilotage'
     project, cli = Project(tmp_path), load_cli()
     ctx = SimpleNamespace(services=SimpleNamespace(profile_home=home))
     assert cli.release_stage(ctx, {'slug': 'example'}) == 'building'
@@ -628,6 +628,16 @@ def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
     assert api.view() == {'stage': 'building'}
     api.post('prepare', status=409)
     assert api.client.get('/overview').json()['releases'] == {}
+
+
+def test_api_deliverables_never_reach_the_network(api, monkeypatch):
+    calls, real = [], subprocess.run
+    api.project.commit('1.0.0')
+    monkeypatch.setattr(subprocess, 'run', lambda args, **kwargs: calls.extend(args) or real(args, **kwargs))
+    assert api.client.get('/projects/example/release/deliverables').json() == {'deliverables': []}
+    assert 'git' in calls and not {'fetch', 'ls-remote', 'push', 'clone'} & set(calls)
+    run(api.project.repo, 'remote', 'remove', 'origin')
+    assert api.client.get('/projects/example/release/deliverables').json() == {'deliverables': []}
 
 
 def test_api_named_deliverables_and_cli_draft(api, tmp_path):

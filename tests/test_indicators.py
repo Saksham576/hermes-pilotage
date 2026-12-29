@@ -247,7 +247,7 @@ def test_reading_sessions_leaves_the_cache_open_for_another_period(home, monkeyp
     extract, writes = pi.extract_turns, []
 
     def other_period_writes(db, session_id):
-        with sqlite3.connect(pi.data_dir(pi.root_path()) / 'indicators.db', timeout=0) as other:
+        with sqlite3.connect(pi.database('indicators'), timeout=0) as other:
             writes.append(other.execute("INSERT OR REPLACE INTO results VALUES (30, 1, '{}')").rowcount)
         other.close()
         return extract(db, session_id)
@@ -288,7 +288,7 @@ def test_the_calculation_runs_in_the_active_profile(home, monkeypatch):
     profile.mkdir(parents=True)
     token = hermes_constants.set_hermes_home_override(profile)
     try:
-        pi.start_child(7, home)
+        pi.start_child(7, profile)
     finally:
         hermes_constants.reset_hermes_home_override(token)
     assert seen['HERMES_HOME'] == str(profile)

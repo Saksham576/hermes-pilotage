@@ -1,6 +1,7 @@
 # All settings are optional; the values below are the defaults.
 language: en                 # en | fr | de
 timezone: null               # IANA zone; null uses the server's local zone
+share_profiles: false        # true: indicators, session reads, events and milestone drafts cover every profile of this install; read from the Hermes root's file only
 goals:                       # targets of the indicators; null removes one
   without_owner: null        # % of deliveries made without you, at least
   autonomy: 97               # % of requests without a question or an approval, at least
@@ -11,12 +12,7 @@ goals:                       # targets of the indicators; null removes one
 queue:
   stale_hours: 2             # hours without heartbeat before a running worker is silent
   auto: false                # offers the automatic number of desks; needs a cron job (docs/configuration.md)
-  restart:
-    watcher: null            # systemd unit that follows a block, e.g. pilotage-restart.service; needed below
-    gateway: null            # systemd unit of the Hermes gateway: offers restarting Hermes
-    machine: false           # offers restarting the machine
-    notify: null             # `hermes send` target told how a restart ended
-  idle_card:                 # one card for you when the desks are blocked and nothing runs
+  idle_card:                 # one card for you when the desks are blocked and no card runs; needs a cron job (docs/configuration.md)
     board: default
     assignee: null           # null: no card
     project: null
@@ -37,7 +33,7 @@ requests:
   repos_root: null           # canonical repositories directory
   default_repo: null         # fallback repository name
   rule: null                 # null uses the built-in text
-  transcribe_command: []     # voice notes: command run with the audio path as last argument; empty uses Hermes stt:
+  transcribe_command: []     # voice notes: command run with the audio path as last argument; if it is empty or fails, Hermes stt: (may be online)
 products:
   enabled: false
   board: default

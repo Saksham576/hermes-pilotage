@@ -16,13 +16,11 @@ def test_queue_defaults_and_invalid_services(monkeypatch, tmp_path):
     monkeypatch.setenv('PILOTAGE_CONFIG', str(path))
     settings, warnings = pilotage_config.load_config()
     assert settings['queue']['auto'] is False
-    assert settings['queue']['restart']['watcher'] is None
-    path.write_text('queue:\n  controller: old\n  restart:\n    watcher: invalid\n    gateway: example.service\n    machine: true\n  idle_card:\n    assignee: user\n')
+    path.write_text('queue:\n  restart:\n    watcher: invalid\n    machine: true\n  idle_card:\n    assignee: user\n')
     settings, warnings = pilotage_config.load_config()
-    assert settings['queue']['restart'] == {'watcher': None, 'gateway': None, 'machine': False, 'notify': None}
-    assert settings['queue']['idle_card']['assignee'] is None
-    assert any('queue.restart.watcher: expected a systemd service name' in w for w in warnings)
-    assert not any('controller' in w for w in warnings)
+    assert 'restart' not in settings['queue']
+    assert settings['queue']['idle_card']['assignee'] == 'user'
+    assert not warnings
 
 
 def test_read_kanban_detects_atomic_replacement(tmp_path):
@@ -65,7 +63,7 @@ def test_pause_hooks_read_root_not_named_profile(tmp_path, monkeypatch):
     replacement.replace(root / 'config.yaml')
     assert pilotage_pause._config.read_kanban(root / 'config.yaml')['max_spawn'] == 0
     note = pilotage_pause.pre_llm_call()['context']
-    assert 'max_spawn is 0' in note and '--max 1' in note and 'pilotage_restart.py' in note
+    assert 'max_spawn is 0' in note and '--max 1' in note and 'pilotage_block.py' in note
     assert note in pilotage_pause.transform_terminal_output('hermes kanban dispatch', 'Spawned: 0')
     for command, output in [('hermes kanban --board example dispatch', 'Promoted: 0\nSpawned:      0'),
                             ('hermes kanban dispatch --json', '{"spawned": [], "rate_limited": []}')]:

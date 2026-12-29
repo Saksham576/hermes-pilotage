@@ -22,8 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pilotage_lock
-from pilotage_config import home as active_home
-from pilotage_events import data_dir, root_path
+from pilotage_config import database, home as active_home, profile_name, root_of, shares_profiles
 
 FRESH_S = 600            # a result older than this is recalculated
 RETRY_S = 60             # after a failed calculation
@@ -96,11 +95,22 @@ def retry(read, attempts=3):
             time.sleep(1.5)
 
 
-def session_stores(root):
-    """(profile, session store) of every profile, located by Hermes itself."""
-    homes = [('default', root)] + [(p.name, p) for p in sorted((root / 'profiles').glob('*')) if p.is_dir() and not p.name.startswith('.')]
-    for name, home in homes:
-        path = store_path(home)
+def partial(home):
+    """Other profiles exist and are not shared: their share of a card's tokens and cost is unknown here."""
+    root = root_of(home)
+    return not shares_profiles(home) and (root != home or any(p.is_dir() and not p.name.startswith('.') for p in (root / 'profiles').glob('*')))
+
+
+def session_stores(home):
+    """(profile, session store), located by Hermes itself: this profile's, every profile's when they are shared."""
+    home = Path(home)
+    if shares_profiles(home):
+        root = root_of(home)
+        homes = [('default', root)] + [(p.name, p) for p in sorted((root / 'profiles').glob('*')) if p.is_dir() and not p.name.startswith('.')]
+    else:
+        homes = [(profile_name(home), home)]
+    for name, folder in homes:
+        path = store_path(folder)
         if path and path.exists():
             yield name, path
 
@@ -133,9 +143,9 @@ def read_sessions(api, profile, path, since, until):
     return rows, known, usage
 
 
-def read_events(api, root, since, until):
+def read_events(api, home, since, until):
     """(recorded since, waits, approvals): metadata written by pilotage_events, None before its first run."""
-    path = data_dir(root) / 'events.db'
+    path = database('events', home)
     if not path.exists():
         return None, [], []
     with closing(api.ro(path)) as db:
@@ -238,8 +248,8 @@ def session_project(session, known, resolve):
 
 # --- work units: an owner's request, a subagent or a card run ---------------------------------------
 
-def turns_cache(root):
-    path = data_dir(root) / 'indicators.db'
+def turns_cache(home, path=None):
+    path = path or database('indicators', home)
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path, timeout=10)
     db.executescript('CREATE TABLE IF NOT EXISTS turns(path TEXT, session_id TEXT, activity REAL, version INTEGER, data TEXT, PRIMARY KEY(path, session_id));'
@@ -360,8 +370,9 @@ def busy(units, start, end):
     return sum(b - a for a, b in spans), merged
 
 
-def values(api, units, facts, cards, spent, events, start, end, full):
-    """The figures of one period. `full`: only give question and approval figures recorded from its first second."""
+def values(api, units, facts, cards, spent, events, start, end, full, scoped=False):
+    """The figures of one period. `full`: only give question and approval figures recorded from its first second.
+    `scoped`: other profiles' sessions are out of scope, so no average per card rather than a low one."""
     since, waits, approvals = events
     measured = since is not None and since < end and (not full or since <= start)
     work, spans = busy(units, start, end)
@@ -388,8 +399,8 @@ def values(api, units, facts, cards, spent, events, start, end, full):
             'deliveries': summary['livraisons'], 'without_owner': summary['without_owner'], 'without_owner_pct': summary['without_owner_pct'],
             'completed': len(done), 'abandoned': sum(c['outcome'] == 'abandoned' and start <= c['at'] < end for c in cards),
             # The previous period would miss the runs that began before it: no cost rather than a low one.
-            'cost_per_card_usd': round(sum(costs) / len(done), 2) if costs and not full else None,
-            'tokens_per_card': round(spent / summary['livraisons']) if spent is not None and summary['livraisons'] else None}
+            'cost_per_card_usd': round(sum(costs) / len(done), 2) if costs and not full and not scoped else None,
+            'tokens_per_card': round(spent / summary['livraisons']) if spent is not None and not scoped and summary['livraisons'] else None}
 
 
 DENIED, UNANSWERED = ('deny', 'denied'), ('timeout', 'cancelled', 'canceled')
@@ -413,10 +424,11 @@ def approval_detail(approvals, measured):
             'rules': [{'label': label, 'choice': choice, 'count': len(ts), 'last': round(max(ts))} for (label, choice), ts in repeated]}
 
 
-def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
+def calculate(api, days=7, now=None, home=None, start_date=None, end_date=None):
     """Calculate indicators over a rolling or inclusive local-calendar period."""
     now = now or time.time()
-    root = Path(root or root_path())
+    home = Path(home or active_home())
+    scoped = partial(home)
     errors = set()
     end = now
     if start_date and end_date:
@@ -453,7 +465,7 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
             errors.add('boards')
     events = (None, [], [])
     try:
-        events = retry(lambda: read_events(api, root, since, now))
+        events = retry(lambda: read_events(api, home, since, now))
     except sqlite3.Error:
         errors.add('events')
     projects, path = [], api.projects_db.projects_db_path()
@@ -463,11 +475,11 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
     resolve = folder_resolver(api)
     units, cards, all_usage = [], [], []
     usage_of, card_sessions = {}, collections.defaultdict(list)
-    with closing(turns_cache(root)) as cache:
+    with closing(turns_cache(home)) as cache:
         cache.execute('DELETE FROM turns WHERE activity<?', (now - 90 * 86400,))
         cache.commit()
         try:
-            stores = list(session_stores(root))
+            stores = list(session_stores(home))
         except Exception:  # a Hermes without the storage interface
             stores = []
             errors.add('sessions')
@@ -514,7 +526,7 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
         day = chart_start + timedelta(days=i)
         a, b = day.timestamp(), min(now, (day + timedelta(days=1)).timestamp())
         spent_day = period_tokens(all_usage, a, b)
-        result = values(api, units, facts, cards, spent_day, daily_events, a, b, False)
+        result = values(api, units, facts, cards, spent_day, daily_events, a, b, False, scoped)
         daily.append(dict(day=day.date().isoformat(), **{k: result[k] for k in DAILY_FIELDS}))
     # The charts read further back than the two periods; their figures keep to their own dates.
     units = [u for u in units if u['start'] >= previous or u['end'] > previous]
@@ -526,19 +538,19 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
     current = [u for u in units if u['start'] < end and (u['end'] > start or u['start'] >= start)]
     shown = sorted((c for c in cards if start <= c['at'] < end), key=lambda c: -c['at'])
     in_period = [a for a in events[2] if start <= a['ts'] < end]
-    window = values(api, units, facts, cards, spent, events, start, end, False)
+    window = values(api, units, facts, cards, spent, events, start, end, False, scoped)
     names = {p.slug: p.name for p in projects}
     per_project = []
     for slug in {u['project'] for u in current} | {c['project'] for c in shown}:
         own = lambda items: [i for i in items if i['project'] == slug]
         project_facts = {k: [f for f in v if (f['project'].slug if f['project'] else '') == slug] for k, v in facts.items()}
-        figures = values(api, own(units), project_facts, own(cards), None, events, start, end, False)
-        # A question or an approval is recorded for the whole installation, not for a project.
+        figures = values(api, own(units), project_facts, own(cards), None, events, start, end, False, scoped)
+        # A question or an approval is recorded per session, not per project.
         figures.update(blocked_s=None, waits=None, approvals=None)
         per_project.append(dict(figures, slug=slug, name=names.get(slug, '')))
     per_project.sort(key=lambda p: (-p['deliveries'], -p['requests'], not p['slug'], p['name'].lower()))
     return {'generated_at': round(time.time()), 'days': days, 'start': start, 'end': end, 'recorded_since': events[0],
-            'window': window, 'previous': values(api, units, facts, cards, spent_before, events, previous, start, True),
+            'window': window, 'previous': values(api, units, facts, cards, spent_before, events, previous, start, True, scoped),
             'projects': per_project, 'daily': daily,
             'cards': [dict(c, project={'slug': c['project'], 'name': names.get(c['project'], c['project'])} if c['project'] else None,
                            without_owner=alone.get((c['board'], c['task_id']))) for c in shown[:CARDS_MAX]],
@@ -550,12 +562,12 @@ def calculate(api, days=7, now=None, root=None, start_date=None, end_date=None):
 _children, _failed, _lock = {}, {}, threading.Lock()
 
 
-def start_child(days, root, start_date=None, end_date=None):
+def start_child(days, home, start_date=None, end_date=None):
     """One low-priority calculation per period; the child's own lock covers a second dashboard."""
     env = {k: v for k, v in os.environ.items() if k not in KANBAN_ENV}
     env['HERMES_HOME'] = str(active_home())  # a scoped profile lives in a context variable, which a child does not inherit
     env['PYTHONPATH'] = os.pathsep.join(p for p in sys.path if p)
-    args = [sys.executable, str(Path(__file__).with_name('plugin_api.py').resolve()), 'indicators', '--days', str(days), '--root', str(root)]
+    args = [sys.executable, str(Path(__file__).with_name('plugin_api.py').resolve()), 'indicators', '--days', str(days), '--home', str(home)]
     if start_date:
         args += ['--start-date', start_date, '--end-date', end_date]
     return subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
@@ -574,11 +586,11 @@ def missed_goals(window, goals):
 
 def read(api, days, start_date=None, end_date=None):
     """The last result for this period, with the current goals; starts a calculation when it is missing or old."""
-    root, now, result, stamp = root_path(), time.time(), None, 0
+    home, now, result, stamp = active_home(), time.time(), None, 0
     key = f'{start_date}_{end_date}' if start_date else days
     if start_date:
         days = (datetime.fromisoformat(end_date).date() - datetime.fromisoformat(start_date).date()).days + 1
-    path = data_dir(root) / 'indicators.db'
+    path = database('indicators', home)
     if path.exists():
         try:
             with closing(api.ro(path)) as db:
@@ -587,46 +599,51 @@ def read(api, days, start_date=None, end_date=None):
                 stamp, result = row[0], json.loads(row[1])
         except (sqlite3.Error, ValueError):
             pass
+    running = (str(path), key)  # one calculation per scope and period
     with _lock:
-        child = _children.get(key)
+        child = _children.get(running)
         if child and child.poll() is not None:
             if child.returncode:
-                _failed[key] = now
+                _failed[running] = now
             else:
-                _failed.pop(key, None)
-            del _children[key]
+                _failed.pop(running, None)
+            del _children[running]
             child = None
-        if not child and now - stamp > FRESH_S and now - _failed.get(key, 0) > RETRY_S:
-            child = _children[key] = start_child(days, root, start_date, end_date) if start_date else start_child(days, root)
+        if not child and now - stamp > FRESH_S and now - _failed.get(running, 0) > RETRY_S:
+            child = _children[running] = start_child(days, home, start_date, end_date) if start_date else start_child(days, home)
     empty = {'generated_at': None, 'days': days, 'start': now - days * 86400, 'end': now, 'recorded_since': None, 'window': None, 'previous': None,
              'projects': [], 'cards': [], 'cards_total': 0, 'approvals': approval_detail([], False), 'errors': []}
     goals = api.config()['goals']
     return dict(result or empty, warming=child is not None, failed=result is None and child is None, goals=goals,
+                shared=not partial(home),
                 missed=missed_goals(result and result['window'], goals))
 
 
 def main(api, argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--days', type=int, default=7)
-    parser.add_argument('--root', type=Path, default=None, help='Hermes root; the dashboard passes its own')
+    parser.add_argument('--home', type=Path, default=None, help="Profile's Hermes home; the dashboard passes its own")
     parser.add_argument('--start-date')
     parser.add_argument('--end-date')
     args = parser.parse_args(argv)
-    days, root = args.days, args.root or root_path()
+    days, home = args.days, args.home or active_home()
     if hasattr(os, 'nice'):
         os.nice(10)
     for name in KANBAN_ENV:  # a worker's own board must not stand for every board
         os.environ.pop(name, None)
-    data_dir(root).mkdir(parents=True, exist_ok=True)
+    shared, path = shares_profiles(home), database('indicators', home)
+    path.parent.mkdir(parents=True, exist_ok=True)
     key = f'{args.start_date}_{args.end_date}' if args.start_date else days
     with ExitStack() as stack:
-        lock = stack.enter_context(open(data_dir(root) / f'indicators-{key}.lock', 'w'))
+        lock = stack.enter_context(open(path.with_name(f'{path.stem}-{key}.lock'), 'w'))
         try:
             stack.enter_context(pilotage_lock.locked(lock, nonblocking=True))
         except BlockingIOError:
             return
-        result = calculate(api, days, root=root, start_date=args.start_date, end_date=args.end_date)
-        with closing(turns_cache(root)) as db:
+        result = calculate(api, days, home=home, start_date=args.start_date, end_date=args.end_date)
+        if shares_profiles(home) != shared:  # changed meanwhile: these figures mix both scopes
+            return
+        with closing(turns_cache(home, path)) as db:
             db.execute('INSERT OR REPLACE INTO range_results VALUES (?,?,?)' if args.start_date else 'INSERT OR REPLACE INTO results VALUES (?,?,?)', (key, time.time(), json.dumps(result)))
             db.commit()
 

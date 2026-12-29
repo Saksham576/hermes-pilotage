@@ -15,7 +15,7 @@ from pathlib import Path
 from ruamel.yaml.error import YAMLError
 
 import pilotage_slots
-from pilotage_config import read_yaml
+from pilotage_config import home as active_home, read_yaml
 
 def editable(kanban):
     try:
@@ -125,7 +125,7 @@ def activities(sessions, ro, now):
         return result
     try:
         from pilotage_indicators import session_stores
-        stores = {path.resolve() for _, path in session_stores(kb.kanban_home())}
+        stores = {path.resolve() for _, path in session_stores(active_home())}
     except Exception:
         return result
     for key, payload in sessions.items():

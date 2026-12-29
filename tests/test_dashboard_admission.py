@@ -26,8 +26,8 @@ def test_indicators_standalone_worker_writes_cache(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith('HERMES_KANBAN_')}
     env['HOME'] = str(tmp_path)
     env['HERMES_HOME'] = str(tmp_path / '.hermes')
-    subprocess.run([sys.executable, str(ROOT / 'dashboard/pilotage_indicators.py'), '--days', '7', '--root', str(tmp_path)], env=env, check=True, timeout=60)
-    db_path = tmp_path / 'plugin-data' / 'pilotage' / 'indicators.db'
+    subprocess.run([sys.executable, str(ROOT / 'dashboard/pilotage_indicators.py'), '--days', '7', '--home', str(tmp_path)], env=env, check=True, timeout=60)
+    db_path = tmp_path / 'plugin-data' / 'pilotage' / 'indicators-default.db'
     with sqlite3.connect(db_path) as db:
         assert db.execute('SELECT days FROM results').fetchone() == (7,)
 
@@ -40,7 +40,7 @@ def test_restart_standalone_counts_running_board(tmp_path):
         db.executescript("CREATE TABLE tasks(id,status,started_at,current_run_id); CREATE TABLE task_runs(id,started_at); INSERT INTO tasks VALUES('t','running',10,NULL);")
     env = {k: v for k, v in os.environ.items() if not k.startswith('HERMES_KANBAN_')}
     env.update(HOME=str(tmp_path), HERMES_HOME=str(home))
-    result = subprocess.run([sys.executable, str(ROOT / 'dashboard/pilotage_restart.py')], env=env, check=True, capture_output=True, text=True, timeout=60)
+    result = subprocess.run([sys.executable, str(ROOT / 'dashboard/pilotage_block.py')], env=env, check=True, capture_output=True, text=True, timeout=60)
     assert json.loads(result.stdout)['running'] == 1
 
 
