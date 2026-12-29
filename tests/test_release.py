@@ -505,10 +505,20 @@ def cards():
         return kb.list_tasks(conn, include_archived=True)
 
 
+def wait_refreshed(api, deliverable=None):
+    url = '/projects/example/release'
+    for _ in range(100):
+        view = api.client.get(url, params={'deliverable': deliverable} if deliverable else {}).json()
+        if not view.get('refreshing'):
+            return view
+        time.sleep(0.1)
+    raise AssertionError('refresh did not end')
+
+
 def wait_published(api):
     for _ in range(300):
         view = api.view()
-        if not view['pending'] or view['pending']['status'] != 'publishing':
+        if (not view['pending'] or view['pending']['status'] != 'publishing') and not view.get('refreshing'):
             return view
         time.sleep(0.1)
     raise AssertionError('publication did not end')
@@ -673,6 +683,114 @@ def test_api_building_is_the_default_and_runs_no_git(api, monkeypatch):
     assert api.client.get('/overview').json()['releases'] == {}
 
 
+def test_release_read_returns_local_state_while_remote_is_slow(api, monkeypatch):
+    from threading import Event, Thread
+
+    api.post('stage', {'stage': 'testers'})
+    wait_refreshed(api)
+    sha = api.project.ref('refs/heads/main')
+    module = sys.modules['pilotage_test_api']
+    module._release_refresh.clear()
+    backend = module.pilotage_release
+    original = backend.fetch
+    entered, unblock, done = Event(), Event(), Event()
+    result = []
+
+    def slow(folder, online=True, deliverable=None):
+        if online:
+            entered.set()
+            unblock.wait(10)
+        return original(folder, online=online, deliverable=deliverable)
+
+    monkeypatch.setattr(backend, 'fetch', slow)
+    def request():
+        try:
+            result.append(api.view())
+        finally:
+            done.set()
+
+    worker = Thread(target=request, daemon=True)
+    worker.start()
+    try:
+        assert done.wait(3), 'release read waited for the remote'
+        assert entered.wait(1), 'remote refresh was not started'
+        assert result[0]['main_sha'] == sha and result[0]['refreshing']
+        assert not result[0]['remote_verified']
+    finally:
+        unblock.set()
+        worker.join(10)
+    assert wait_refreshed(api)['remote_verified']
+
+
+def test_publish_response_does_not_wait_for_publication_or_start_refresh(api, monkeypatch):
+    from threading import Event
+
+    api.post('stage', {'stage': 'testers'})
+    wait_refreshed(api)
+    sha = api.project.ref('refs/heads/main')
+    release.draft(api.project.state, 'example', 'Notes', commit=sha)
+    module = sys.modules['pilotage_test_api']
+    entered, unblock, finished = Event(), Event(), Event()
+    calls = []
+
+    def fake_publish(*args):
+        entered.set()
+        unblock.wait(10)
+        finished.set()
+
+    original = module.pilotage_release.fetch
+    def fetch(folder, online=True, deliverable=None):
+        if online:
+            calls.append('network')
+        return original(folder, online=online, deliverable=deliverable)
+
+    monkeypatch.setattr(module.pilotage_release, 'publish', fake_publish)
+    monkeypatch.setattr(module.pilotage_release, 'fetch', fetch)
+    try:
+        start = time.monotonic()
+        result = api.post('publish', {'sha': sha, 'changelog': 'Notes'})
+        assert time.monotonic() - start < 3
+        assert entered.wait(1) and result['pending']['status'] == 'publishing'
+        assert calls == []
+    finally:
+        unblock.set()
+        assert finished.wait(10)
+
+
+def test_refresh_discards_changed_state_and_does_not_start_a_second_worker(api, monkeypatch):
+    from threading import Event
+
+    api.post('stage', {'stage': 'testers'})
+    wait_refreshed(api)
+    module = sys.modules['pilotage_test_api']
+    module._release_refresh.clear()
+    original = module.pilotage_release.fetch
+    entered, unblock, finished = Event(), Event(), Event()
+    calls = []
+
+    def fetch(folder, online=True, deliverable=None):
+        if online:
+            calls.append(1)
+            if len(calls) == 1:
+                entered.set()
+                unblock.wait(10)
+                finished.set()
+        return original(folder, online=online, deliverable=deliverable)
+
+    monkeypatch.setattr(module.pilotage_release, 'fetch', fetch)
+    try:
+        assert api.view()['refreshing'] and entered.wait(1)
+        release.update(api.project.state, 'example', lambda state: state.update(language='en'))
+        view = api.view()
+        assert view['language'] == 'en' and view['refreshing'] and not view['remote_verified']
+        assert len(calls) == 1
+    finally:
+        unblock.set()
+        assert finished.wait(10)
+    view = wait_refreshed(api)
+    assert view['language'] == 'en' and view['remote_verified'] and len(calls) == 2
+
+
 def test_api_deliverables_never_reach_the_network(api, monkeypatch):
     calls, real = [], subprocess.run
     api.project.commit('1.0.0')
@@ -727,8 +845,9 @@ def test_api_named_publication_and_back_do_not_change_other_deliverable(api):
         publish(name, first)
     second = api.project.commit('2.0.0')
     publish('web', second)
-    desktop = api.client.get(url, params={'deliverable': 'desktop'}).json()
-    assert post('web', 'back', {'version': '1.0.0'})['stable'] == '1.0.0'
+    desktop = wait_refreshed(api, 'desktop')
+    post('web', 'back', {'version': '1.0.0'})
+    assert wait_refreshed(api, 'web')['stable'] == '1.0.0'
     assert api.client.get(url, params={'deliverable': 'desktop'}).json() == desktop
     assert api.project.ref('refs/heads/pilotage/desktop/stable') == first
 
@@ -771,11 +890,14 @@ def test_api_commit_links(api, monkeypatch):
         return 'git@github.com:Example/drive.git' if args == ('remote', 'get-url', 'origin') else original(folder, *args, **kwargs)
     monkeypatch.setattr(backend, 'git', git)
     view = api.view()
-    assert view['stable_url'] == view['main_url'] == f'https://github.com/Example/drive/commit/{sha}'
+    assert view['main_url'] == f'https://github.com/Example/drive/commit/{sha}'
+    assert wait_refreshed(api)['stable_url'] == view['main_url']
 
 
 def test_api_prepare_draft_revise_cancel(api):
     view = api.post('stage', {'stage': 'testers'})
+    assert view.pop('refreshing') in (True, False)
+    assert view.pop('remote_verified') in (True, False)
     assert view == {'stage': 'testers', 'language': 'fr', 'error': None, 'branch': 'main', 'main': '0.1.0', 'main_sha': api.project.ref('refs/heads/main'), 'main_url': None, 'stable_url': None, 'stable': None, 'news': True,
                     'pending': None, 'unpublished': [], 'unpublished_tickets': [], 'previous': None, 'history': [], 'published': None, 'back': None, 'site': None, 'returning': None, 'back_error': None}
     assert api.client.get('/overview').json()['releases'] == {'example': {'ready': False}}
@@ -847,7 +969,8 @@ def test_api_publish_once_then_back(api):
     release.draft(api.project.state, 'example', 'Second', commit=second)
     api.post('publish', {'sha': second, 'changelog': 'Second'})
     assert wait_published(api)['previous'] == '0.1.0'
-    view = api.post('back', {'version': '0.1.0'})
+    api.post('back', {'version': '0.1.0'})
+    view = wait_refreshed(api)
     assert (view['stable'], view['back'], view['published'], view['previous']) == ('0.1.0', {'from': '0.2.0', 'to': '0.1.0'}, None, None)
     reverted = api.project.stable()
     assert api.post('back', {'version': '0.1.0'})['back'] == view['back'] and api.project.stable() == reverted
@@ -860,7 +983,7 @@ def test_api_selected_tag_notes_and_publication_target(api):
     run(api.project.repo, 'push', 'origin', 'refs/tags/v0.2.0')
     later = api.project.commit('0.3.0', name='later')
     release.draft(api.project.state, 'example', 'Draft for later', commit=later)
-    target, = api.view()['pending']['targets']
+    target, = wait_refreshed(api)['pending']['targets']
     assert (target['version'], target['sha']) == ('0.2.0', first)
     assert '- 0.2.0' in target['changelog'] and '- 0.3.0' not in target['changelog']
     api.post('publish', {'sha': later, 'target_sha': first, 'target_version': '0.3.0', 'changelog': 'x'}, status=409)
@@ -884,8 +1007,8 @@ def test_selected_tag_removed_before_publication_is_not_recreated(project):
 def test_api_says_why_the_repository_cannot_be_read(api):
     api.post('stage', {'stage': 'testers'})
     run(api.project.repo, 'remote', 'set-url', 'origin', str(api.project.origin) + '-gone')
-    view = api.view()
-    assert view['error'] == 'Le dépôt origin est injoignable.' and view['main'] is None
+    view = wait_refreshed(api)
+    assert view['error'] == 'Le dépôt origin est injoignable.' and view['main'] == '0.1.0'
     api.post('prepare', status=409)
     run(api.project.repo, 'remote', 'remove', 'origin')
     assert 'origin' in api.view()['error']

@@ -40,6 +40,8 @@ The objective from the project's README, its figures against the previous week, 
 
 ### Publish a milestone to your testers
 
+The page first shows local Git information while it refreshes remote state in the background. Until one remote refresh succeeds, Publish is disabled; later cached information can be stale and is refreshed on subsequent reads at most once every 10 seconds. Publication still performs its own guarded remote checks; the cache does not authorize or perform a publication.
+
 Switch a project to **With testers** and its `stable` branch only moves when you publish from its page. **Prepare a milestone** asks an agent for a changelog written for testers, in French, English or German as set for that project, and a list of things to try; choose the draft or an eligible existing version tag, review its notes, then publish, or send a remark back. Publishing runs the project's own tests again, tags the version and moves `stable`; one click goes back to the previous version. For a site, publishing also [deploys and verifies the selected version](docs/features.md#sites), and going back redeploys the previous one. See [the whole flow](docs/features.md#milestones).
 
 While a draft is being written, the page explains that it will appear when ready, offers to copy the agent’s card number, and allows cancellation. A ready draft shows how to review or return it; a failed publication offers retry or a remark after the error details.

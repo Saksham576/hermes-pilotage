@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from test_release import Project, api, env, git_identity, load_cli, python, refused, release, run, wait_published  # noqa: F401
+from test_release import Project, api, env, git_identity, load_cli, python, refused, release, run, wait_published, wait_refreshed  # noqa: F401
 
 SECRET = 'deploy-secret-value'
 DEPLOY = """import os, shutil, sqlite3, sys, time
@@ -235,7 +235,7 @@ def test_selecting_an_existing_tag_deploys_that_site_version(api, tmp_path, serv
     latest = release_commit(site, '1.3.0')
     api.post('stage', {'stage': 'testers'})
     release.draft(project.state, 'example', 'Latest notes', commit=latest)
-    target, = api.view()['pending']['targets']
+    target, = wait_refreshed(api)['pending']['targets']
     assert (target['version'], target['sha']) == ('1.1.0', site.b)
     api.post('publish', {'sha': latest, 'target_sha': site.b, 'target_version': '1.1.0', 'changelog': target['changelog']})
     view = wait_published(api)

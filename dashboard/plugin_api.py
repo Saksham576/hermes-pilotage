@@ -873,6 +873,8 @@ def project_detail(slug: str):
 
 # Milestones: what waits on the default branch reaches `stable` only when the owner publishes it.
 _release_start = RLock()  # a second Publish click waits until the first one says « publishing »
+_release_refresh_lock = RLock()
+_release_refresh = {}
 
 
 def release_dir():
@@ -888,7 +890,7 @@ def notes_language(state):
     return state.get('language') or config()['language']
 
 
-def release_view(slug, folder, deliverable=None):
+def release_view(slug, folder, deliverable=None, *, remote=False, refresh=True):
     state = pilotage_release.read(release_dir(), slug, deliverable)
     if state['stage'] != 'testers':
         return {'stage': 'building'}
@@ -912,8 +914,10 @@ def release_view(slug, folder, deliverable=None):
                            'detail': last.get('detail')} if last.get('kind') == 'back_failed' else None)
     site = state.get('site')
     view['site'] = {**site, 'current': history[-1]['version'] if history else None, 'online': None, 'drift': False} if site is not None else None
+    remote_url = None
     try:
-        branch, sha, stable = pilotage_release.fetch(folder, online=not busy, deliverable=deliverable)
+        branch, sha, stable = pilotage_release.fetch(folder, online=remote and not busy, deliverable=deliverable)
+        remote_url = pilotage_release.git(folder, 'remote', 'get-url', 'origin', check=False)
         main_url, stable_url = pilotage_release.commit_links(folder, sha, stable)
         base = pilotage_release.released(state, stable)
         view['unpublished'] = pilotage_release.unpublished(folder, stable, sha, deliverable)
@@ -923,9 +927,9 @@ def release_view(slug, folder, deliverable=None):
         if stable or (history and stable == state.get('stable_commit')):
             view['stable'] = (history[-1]['version'] if history and stable == state.get('stable_commit')
                               else pilotage_release.version_at(folder, stable, deliverable) or stable[:7])
-        if pending and pending['status'] == 'ready' and not busy:
+        if pending and pending['status'] == 'ready' and remote and not busy:
             view['pending']['targets'] = pilotage_release.targets(folder, state, stable, deliverable)
-        if site is not None and not busy:
+        if site is not None and remote and not busy:
             online = pilotage_release.online(site['url'], folder)
             view['site']['drift'] = online != (history[-1]['sha'] if history else None)
             if online:
@@ -934,6 +938,36 @@ def release_view(slug, folder, deliverable=None):
                 view['site']['online'] = label or pilotage_release.version_at(folder, online, deliverable) or online[:7]
     except (pilotage_release.ReleaseError, OSError, ValueError, subprocess.SubprocessError) as exc:
         view['error'] = pilotage_release.message(getattr(exc, 'key', 'unreachable'), config()['language'], **getattr(exc, 'params', {}))
+    if not remote and not busy:
+        key = (str(release_dir()), slug, str(folder), deliverable)
+        fingerprint = (json.dumps(state, sort_keys=True), remote_url, view.get('main_sha'), stable if not view['error'] else None)
+        with _release_refresh_lock:
+            entry = _release_refresh.get(key)
+            if not entry:
+                entry = {'fingerprint': fingerprint, 'result': None, 'at': 0, 'running': False}
+                _release_refresh[key] = entry
+            elif entry['fingerprint'] != fingerprint:
+                entry.update(fingerprint=fingerprint, result=None, at=0)
+            if refresh and not entry['running'] and time.monotonic() - entry['at'] > 10:
+                entry['running'] = True
+                def refresh_remote():
+                    try:
+                        result = release_view(slug, folder, deliverable, remote=True)
+                        current = pilotage_release.read(release_dir(), slug, deliverable)
+                        with _release_refresh_lock:
+                            if _release_refresh.get(key) is entry and entry['fingerprint'] == fingerprint and json.dumps(current, sort_keys=True) == fingerprint[0]:
+                                entry.update(result=result, at=time.monotonic())
+                    finally:
+                        with _release_refresh_lock:
+                            entry['running'] = False
+                Thread(target=refresh_remote, daemon=True).start()
+            cached = entry['result']
+            if cached and cached.get('error'):
+                view['error'] = cached['error']
+            elif cached and cached.get('main_sha') == view.get('main_sha'):
+                view = cached.copy()
+            view['remote_verified'] = bool(cached and not cached.get('error') and not view.get('error') and cached.get('main_sha') == view.get('main_sha'))
+            view['refreshing'] = entry['running']
     return view
 
 
@@ -1117,7 +1151,7 @@ def release_publish(slug: str, b: ReleasePublish, deliverable: str | None = Quer
             held.__enter__()
         except pilotage_release.ReleaseError as exc:
             if (pilotage_release.read(directory, slug, deliverable).get('pending') or {}).get('status') == 'publishing':
-                return release_view(slug, folder, deliverable)
+                return release_view(slug, folder, deliverable, refresh=False)
             raise release_refused(exc)
 
         def run():
@@ -1157,7 +1191,7 @@ def release_publish(slug: str, b: ReleasePublish, deliverable: str | None = Quer
         finally:
             if not started:
                 held.__exit__(None, None, None)
-    return release_view(slug, folder, deliverable)
+    return release_view(slug, folder, deliverable, refresh=False)
 
 
 @router.post('/projects/{slug}/release/back')
@@ -1187,7 +1221,7 @@ def release_back(slug: str, b: ReleaseBack, deliverable: str | None = Query(defa
             eligible = history[-1:] if b.again else history[-5:-1]
             matches = [item for item in eligible if item['version'] == b.version]
             if len(matches) != 1 or (not b.again and history[-1]['version'] == b.version):
-                return release_view(slug, folder, deliverable)
+                return release_view(slug, folder, deliverable, refresh=False)
             target = matches[0]
             pilotage_release.update(pilotage_release.scope(directory, deliverable), slug, lambda s: s.update(returning={'version': b.version, 'sha': target['sha'], 'again': b.again, 'steps': {}}))
             def run():

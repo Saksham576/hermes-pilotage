@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.81.1'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.81.2'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -5353,11 +5353,11 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     useEffect(() => { if (testers || deliverable != null) load(); else { serial.current++; setView(null); setUnread(''); } return () => { serial.current++; }; }, [load,testers,deliverable]);
     useEffect(() => { if (seen.current === generatedAt) return; seen.current = generatedAt; if (status === 'drafting') load(); }, [generatedAt]);
     useEffect(() => {
-      if (!running) return undefined;
+      if (!running && !view?.refreshing) return undefined;
       let live = true, timer;
       const poll = () => { timer = setTimeout(async () => { await load(); if (live) poll(); }, 2000); };
       poll(); return () => { live = false; clearTimeout(timer); };
-    }, [running, load]);
+    }, [running, view?.refreshing, load]);
     async function post(action, body, done) {
       if (sending.current) return;
       sending.current = true; setBusy(true); setFailure('');
@@ -5371,7 +5371,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
     const adopt = value => { serial.current++; setView(value); setUnread(''); };
     const activeTesters = deliverable != null ? view?.stage === 'testers' : testers;
     const control = (deliverable == null || view) && h(ProjectStage,{slug,deliverable,testers:activeTesters,pending,running,language:view?.language,adopt,reload,refresh:load,active});
-    const block = (...kids) => h(Fragment,null,control,kids.length > 0 && h('section',{className:'section release','aria-live':'polite','aria-label':t('relTitle')},...kids));
+    const block = (...kids) => h(Fragment,null,control,kids.length > 0 && h('section',{className:'section release','aria-live':'polite','aria-label':t('relTitle')},view?.refreshing && h('p',{className:'release-soft'},t('relLoading')),...kids));
     if ((!testers && deliverable == null) || view && view.stage !== 'testers') return block();
     if (!view) return block(unread ? h(ReadFailed,{what:t('relReadFailed'),retry:load}) : loadingBox(t('relLoading'),'release-loading',
       sk('60%','sk-title'),h('div',{className:'release-track'},sk('48px','release-version-sk'),sk('100%','release-line-sk'),sk('48px','release-version-sk')),
@@ -5421,14 +5421,14 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
         h('textarea',{key:'t',id:'release-log-' + slug,className:'release-log',value:log,'data-clean':log === initialLog || undefined,onChange:e => setLog(e.target.value)}),
         !target && (pending.tries || []).length > 0 && h('h3',{key:'h'},t(site ? 'siteTries' : 'relTries')),
         !target && (pending.tries || []).length > 0 && h('ul',{key:'u'},...pending.tries.map((item, i) => h('li',{key:i},text(item))))];
-      actions = [act(t(site ? 'sitePublish' : 'relPublish',{version}), publish, true, !log.trim()), notYet()];
+      actions = [act(t(site ? 'sitePublish' : 'relPublish',{version}), publish, true, !log.trim() || !view.remote_verified), notYet()];
     } else if (running) { top = head(t(site ? 'sitePublishing' : 'relPublishing')); body = stepList; }
     else if (status === 'failed') {
       top = head(t(site ? 'siteFailed' : 'relFailed'), site ? (drift || t('siteStill',site)) : t('relStill'), !!drift);
       body = [pending.error && h('p',{key:'e',className:'release-error'},text(pending.error)),
         pending.detail && h('details',{key:'d'},h('summary',null,t('relDetail')),h('pre',null,pending.detail)),
         h(Fragment,{key:'s'},stepList),h('p',{key:'help',className:'release-next'},t('relFailedHelp'))];
-      actions = [act(t('readRetry'), publish, true), notYet()];
+      actions = [act(t('readRetry'), publish, true, !view.remote_verified), notYet()];
     } else {
       top = drift ? [] : back ? head(t(site ? 'siteReverted' : 'relReverted',{version:back.to}), (!site || back.from != null) && t('relRevertedHelp',{from:back.from,branch:view.branch}))
         : published ? head(t(site ? 'sitePublished' : 'relPublished',{version:published.version}), t(site ? 'siteReceive' : 'relReceive')) : [];
