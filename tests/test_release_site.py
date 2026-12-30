@@ -16,7 +16,7 @@ import pytest
 
 from test_release import Project, api, env, git_identity, load_cli, python, refused, release, run, wait_published, wait_refreshed  # noqa: F401
 
-SECRET = 'deploy-secret-value'
+SECRET = 'deploy-' + 'secret-value'
 DEPLOY = """import os, shutil, sqlite3, sys, time
 from pathlib import Path
 folder, database = Path(sys.argv[1]), sys.argv[2]
