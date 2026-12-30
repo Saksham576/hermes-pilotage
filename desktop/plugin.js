@@ -2706,7 +2706,7 @@ const Factory = HavesomeFactories.withReact({createElement:h, Fragment, useEffec
 const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === name);
 
   const API = '/api/plugins/pilotage/';
-  const VERSION = '3.81.3'; // same as plugin.yaml: shown in the header, tells which update the client runs
+  const VERSION = '3.81.4'; // same as plugin.yaml: shown in the header, tells which update the client runs
   const ADDRESS_KEYS = ['projet','vue','carte','historique','point','file','start_date','end_date'];
   const ADDRESS_ALIASES = {projet:'project', vue:'view', carte:'card', historique:'history', point:'checkpoint', file:'queue', start_date:'start_date', end_date:'end_date'};
   function readAddress() {
@@ -2945,6 +2945,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       request:'A request', requestQuestion:'A request?', requestOpen:'A request?', close:'Close', cancel:'Cancel', requestSent:'Request sent.', requestFollowup:'If more detail is needed, the question will appear in Waiting on you.', cardPrefix:'Card ', another:'Another', requestPlaceholder:'What would you like to change, in your own words', project:'Project', noProject:'No project', sending:'Sending…', send:'Send',
       visits:'Visits', actions:'Usage', signups:'Sign-ups', prospects:'Prospects', feedback:'Feedback', aspectDone:'Done', aspectProgress:'In progress', missing:'Missing', notApplicable:'Not applicable', previousWeek:'last week: {value}', check:'To check', yes:'Yes', no:'No', next:'Next up', createCard:'Create card: {title}', cardCreated:'Card created · ',
       replySent:'Reply sent, the card is moving again.', waitingReply:'Waiting on you', cancel:'Cancel', restartRequired:'This section will appear after Hermes restarts.', readFailed:'Could not load.', oneAtATime:'ONE AT A TIME', waitingOnYou:'Waiting on you ', seeOne:'One at a time', seeAll:'See all', noneWaiting:'Nothing is waiting on you.', previous:'← Previous', nextCard:'Next →',
+      boardMore:'Show more projects', boardLess:'Show fewer projects',
       versionAvailable:'Version {deployed} available (this page: {current}).', macTerminal:'In a Mac terminal:', commandCopied:'Command copied', copyCommand:'Copy command', thenReload:'then Cmd+R.', reloadPage:'Reload the page.', unmeasured:'not measured', figures:'Its figures', departures:'Departure board', lastSeven:'Last 7 days · compared with the previous 7', legend:' · – – : not measured', refresh:'Refresh', product:'Product', setAside:'set aside', nothingMeasured:'nothing measured', beforeUnmeasured:'before: not measured', before:' before', metricCustom:'Custom', metricFrom:'From ', metricTo:' to ', metricApply:'Apply', metricUndo:'Undo'
     },
     fr: {
@@ -2995,6 +2996,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       request:'Une demande', requestQuestion:'Une demande\u00a0?', requestOpen:'Une demande ?', close:'Fermer', cancel:'Annuler', requestSent:'Demande envoyée.', requestFollowup:'Si une précision est nécessaire, la question arrivera dans « À toi ».', cardPrefix:'Carte ', another:'Une autre', requestPlaceholder:'Ce que tu veux voir changer, avec tes mots', project:'Projet', noProject:'Sans projet', sending:'Envoi…', send:'Envoyer',
       visits:'Visites', actions:'Usages', signups:'Inscrits', prospects:'Prospects', feedback:'Retours', aspectDone:'Fait', aspectProgress:'En cours', missing:'Manque', notApplicable:'Sans objet', previousWeek:'sem. passée : {value}', check:'À vérifier', yes:'Oui', no:'Non', next:'Ensuite', createCard:'Créer la carte : {title}', cardCreated:'Carte créée · ',
       replySent:'Réponse envoyée, la carte repart.', waitingReply:'À toi', cancel:'Annuler', restartRequired:'Cette partie s’affichera au prochain redémarrage de Hermes.', readFailed:'Lecture impossible.', oneAtATime:'UNE CHOSE À LA FOIS', waitingOnYou:'À toi ', seeOne:'Une à la fois', seeAll:'Tout voir', noneWaiting:'Rien n’attend de toi.', previous:'← Précédente', nextCard:'Suivante →',
+      boardMore:'Voir plus de projets', boardLess:'Voir moins de projets',
       versionAvailable:'Version {deployed} disponible (cette page : {current}).', macTerminal:'Dans un terminal du Mac :', commandCopied:'Commande copiée', copyCommand:'Copier la commande', thenReload:'puis Cmd+R.', reloadPage:'Recharge la page.', unmeasured:'non mesuré', figures:'Ses chiffres', departures:'Tableau des départs', lastSeven:'7 derniers jours · comparés aux 7 précédents', legend:' · – – : non mesuré', refresh:'Actualiser', product:'Produit', setAside:'de côté', nothingMeasured:'rien de mesuré', beforeUnmeasured:'avant : non mesuré', before:' avant', metricCustom:'Personnalisée', metricFrom:'Du ', metricTo:' au ', metricApply:'Appliquer', metricUndo:'Annuler'
     },
     de: {
@@ -3045,6 +3047,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       request:'Eine Anfrage', requestQuestion:'Eine Anfrage?', requestOpen:'Eine Anfrage?', close:'Schließen', cancel:'Abbrechen', requestSent:'Anfrage gesendet.', requestFollowup:'Falls mehr Details nötig sind, erscheint die Frage unter „Du bist dran“.', cardPrefix:'Karte ', another:'Eine weitere', requestPlaceholder:'Was du ändern möchtest, in deinen Worten', project:'Projekt', noProject:'Ohne Projekt', sending:'Wird gesendet…', send:'Senden',
       visits:'Besuche', actions:'Nutzung', signups:'Anmeldungen', prospects:'Interessenten', feedback:'Feedback', aspectDone:'Erledigt', aspectProgress:'In Arbeit', missing:'Fehlt', notApplicable:'Nicht zutreffend', previousWeek:'Vorwoche: {value}', check:'Zu prüfen', yes:'Ja', no:'Nein', next:'Als Nächstes', createCard:'Karte erstellen: {title}', cardCreated:'Karte erstellt · ',
       replySent:'Antwort gesendet, die Karte läuft weiter.', waitingReply:'Du bist dran', cancel:'Abbrechen', restartRequired:'Dieser Bereich erscheint nach dem nächsten Neustart von Hermes.', readFailed:'Laden fehlgeschlagen.', oneAtATime:'EINS NACH DEM ANDEREN', waitingOnYou:'Du bist dran ', seeOne:'Eins nach dem anderen', seeAll:'Alle anzeigen', noneWaiting:'Nichts wartet auf dich.', previous:'← Zurück', nextCard:'Weiter →',
+      boardMore:'Mehr Projekte anzeigen', boardLess:'Weniger Projekte anzeigen',
       versionAvailable:'Version {deployed} verfügbar (diese Seite: {current}).', macTerminal:'In einem Mac-Terminal:', commandCopied:'Befehl kopiert', copyCommand:'Befehl kopieren', thenReload:'dann Cmd+R.', reloadPage:'Lade die Seite neu.', unmeasured:'nicht gemessen', figures:'Seine Zahlen', departures:'Abfahrtstafel', lastSeven:'Letzte 7 Tage · im Vergleich zu den 7 davor', legend:' · – – : nicht gemessen', refresh:'Aktualisieren', product:'Produkt', setAside:'zurückgestellt', nothingMeasured:'nichts gemessen', beforeUnmeasured:'vorher: nicht gemessen', before:' zuvor', metricCustom:'Benutzerdefiniert', metricFrom:'Von ', metricTo:' bis ', metricApply:'Anwenden', metricUndo:'Rückgängig'
     }
   };
@@ -3686,6 +3689,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
   // measures shows dashes and an unmeasured label, never 0.
   function Board({products, loading, error, onPick, onRefresh, only, parked, generatedAt}) {
     const [open,setOpen] = useState(null);
+    const [expanded,setExpanded] = useState(false);
     const away = slug => (parked || []).some(x => x.slug === slug);
     const list = (products || []).filter(p => !only || p.project === only).sort((a, b) => Number(away(a.project)) - Number(away(b.project)));
     const allEmpty = !!products && list.length > 0 && list.every(p => !metrics.some(([key]) => measured((p.kpis || {})[key])));
@@ -3702,7 +3706,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
       !allEmpty && (!products ? (error ? null : loadingBox(t('sheetLoading'),'board-loading',...Array.from({length:only ? 1 : 3},(_,i) => h('div',{key:i,className:'board-row'},
         !only && h('div',{className:'board-name'},sk('70%','board-sk-name')),
         ...metrics.map(([key]) => h('div',{key,className:'board-cell'},h('span',{className:'board-label'},sk('70%','board-sk-label')),sk('55%','board-sk-value'),sk('75%','board-sk-prev')))))))
-        : list.map(p => {
+        : (expanded ? list : list.slice(0, 6)).map(p => {
           const kpis = p.kpis || {}, none = !metrics.some(([key]) => measured(kpis[key]));
           const useCases = ((kpis.actions || {}).events || []).filter(e => e.code != null && e.week > 0);
           return h('div',{className:'board-row' + (none ? ' board-empty' : ''),key:p.slug,'data-slug':p.slug},
@@ -3722,6 +3726,7 @@ const factoryNamed = name => HavesomeFactories.factories.find(f => f.name === na
             useCases.length > 0 && h('div',{className:'board-usage'},text(useCases.map(e => e.week + ' ' + e.label).join(' · '))),
             open === p.slug && measured(kpis.actions) && h('div',{className:'board-detail',id:'usage-' + p.slug},h('strong',null,text(kpis.actions.label || t('actions'))),usageDetail(kpis.actions)));
         })),
+      !allEmpty && list.length > 6 && h('button',{type:'button',className:'btn','aria-expanded':expanded,onClick:()=>setExpanded(!expanded)},t(expanded ? 'boardLess' : 'boardMore')),
       h('details',{className:'figures-how'},h('summary',null,t('figuresHow')),
       list.map(p => h('dl',{className:'figures-list',key:p.slug},...metrics.map(([key,label]) => { const k=(p.kpis || {})[key] || {}, about=k.about || {}; return h('div',{key},h('dt',null,text(k.label || t(label))),h('dd',null,h('span',{className:about.counts ? '' : 'figure-muted'},text(about.counts || t('definitionMissing'))),h('small',{className:'figure-muted'},text(t('figureSource',{source:about.source || '—',time:generatedAt ? formatTime(new Date(generatedAt * 1000)) : '—'}))))); })))));
   }
