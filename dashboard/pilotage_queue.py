@@ -87,11 +87,7 @@ def board_path(slug):
 
 
 def get_projects(ro):
-    path = projects_db.projects_db_path()
-    if not path.exists():
-        return []
-    with closing(ro(path)) as conn:
-        return projects_db.list_projects(conn, include_archived=False)
+    return native_projects()
 
 
 def parents(conn, task):

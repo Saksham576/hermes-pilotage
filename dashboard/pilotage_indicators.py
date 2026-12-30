@@ -468,10 +468,7 @@ def calculate(api, days=7, now=None, home=None, start_date=None, end_date=None):
         events = retry(lambda: read_events(api, home, since, now))
     except sqlite3.Error:
         errors.add('events')
-    projects, path = [], api.projects_db.projects_db_path()
-    if path.exists():
-        with closing(api.ro(path)) as conn:
-            projects = api.projects_db.list_projects(conn, include_archived=False)
+    projects = api.native_projects()
     resolve = folder_resolver(api)
     units, cards, all_usage = [], [], []
     usage_of, card_sessions = {}, collections.defaultdict(list)

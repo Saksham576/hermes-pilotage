@@ -21,15 +21,15 @@ The one setting kept in Hermes rather than in `pilotage.yaml`. In the Hermes app
 
 ## Profiles: private by default, shared on request
 
-Each Hermes profile sees its own data: the sessions read for the indicators, card models and what a running worker does, the recorded questions and approvals, milestone drafts, and the text drafts and last figures kept in the browser. Kanban boards and projects are shared by all profiles in Hermes itself, so every profile sees the same cards.
+Each Hermes profile sees its own data: the sessions read for the indicators, card models and what a running worker does, the recorded questions and approvals, milestone drafts, and the text drafts and last figures kept in the browser. Kanban boards are shared by all profiles, so every profile sees the same cards. By default, Pilotage shows only non-archived projects attached to the active profile.
 
-With several profiles, tokens and cost per card are then « not measured »: a card's runs may belong to another profile. To make indicators, session reads, events and milestone drafts cover the whole install, set this in the `pilotage.yaml` of the Hermes root (the default profile):
+With several profiles, tokens and cost per card are then « not measured »: a card's runs may belong to another profile. To show non-archived projects attached to any installed profile and make indicators, session reads, events and milestone drafts cover the whole install, set this in the `pilotage.yaml` of the Hermes root (the default profile):
 
 ```yaml
 share_profiles: true
 ```
 
-The same line in a named profile's own file changes nothing and gives a warning. Text drafts and figures kept in the browser are never shared.
+The same line in a named profile's own file changes nothing and gives a warning. Shared visibility does not attach a project to the active profile: attach it in Hermes before creating a card for it, or Hermes cannot link the card to that project. Text drafts and figures kept in the browser are never shared.
 
 Each mode has its own files, so switching never mixes them and deletes nothing: `events-<profile>.db` and `indicators-<profile>.db` in the profile's `plugin-data/pilotage/`, `events.db` and `indicators.db` in the root's when shared. `releases.json` (milestone stages, drafts and history) is the profile's own, or the root's when shared. Versions before 3.70 always shared: `share_profiles: true` finds that history again, and without it a named profile starts with no milestone history while the default profile keeps the old `releases.json`.
 

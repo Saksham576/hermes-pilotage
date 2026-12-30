@@ -110,6 +110,7 @@ def _write_kanban(values, expected):
 
 pilotage_store._write_kanban = _write_kanban
 pilotage_queue.kb, pilotage_queue.projects_db = kb, projects_db
+pilotage_queue.native_projects = lambda: native_projects()
 pilotage_queue.ATTACHMENT_MAX = kb.KANBAN_ATTACHMENT_MAX_BYTES
 pilotage_queue.dispatch, pilotage_queue.check_respawn_guard = dispatch, check_respawn_guard
 pilotage_queue.load_config_readonly = load_config_readonly
@@ -409,7 +410,7 @@ def search(q: Annotated[str, Query(max_length=120)] = ''):
     projects = []
     if path.exists():
         with closing(ro(path)) as conn:
-            projects = projects_db.list_projects(conn, include_archived=False)
+            projects = visible_projects(conn)
     out = []
     for p in projects:
         names = norm(p.name) + ' ' + norm(p.slug)
@@ -448,7 +449,7 @@ def project_picker():
     if not path.exists():
         return {'projects': []}
     with closing(ro(path)) as conn:
-        projects = projects_db.list_projects(conn, include_archived=False)
+        projects = visible_projects(conn)
     return {'projects': sorted(({'slug': p.slug, 'name': p.name} for p in projects), key=lambda p: norm(p['name']))}
 
 
@@ -462,7 +463,7 @@ def overview(done_days: Annotated[int, Query(ge=1, le=365)] = 7, since: Annotate
     path = projects_db.projects_db_path()
     if path.exists():
         with closing(ro(path)) as conn:
-            projects = projects_db.list_projects(conn, include_archived=False)
+            projects = visible_projects(conn)
             aside = set_aside(today)
             logos = project_logos()
     else:
@@ -607,7 +608,7 @@ def metric_facts(now, since=None):
     projects = []
     if path.exists():
         with closing(ro(path)) as conn:
-            projects = projects_db.list_projects(conn, include_archived=False)
+            projects = visible_projects(conn)
     facts = {'deliveries': [], 'waits': [], 'tries': []}
     authors = owner_authors()
     if since is None:
@@ -805,7 +806,7 @@ def logos():
         return {'logos': {}}
     with closing(ro(path)) as conn:
         images = project_logos()
-        projects = projects_db.list_projects(conn, include_archived=False)
+        projects = visible_projects(conn)
         return {'logos': {p.slug: images[p.id] for p in projects if p.id in images}}
 
 
@@ -842,7 +843,7 @@ def project_ro(slug):
     project = None
     if path.exists():
         with closing(ro(path)) as conn:
-            project = projects_db.get_project(conn, slug)
+            project = visible_project(conn, slug)
     if not project or project.archived:
         raise HTTPException(404, _tr('project_missing'))
     return project
@@ -973,6 +974,7 @@ def release_view(slug, folder, deliverable=None, *, remote=False, refresh=True):
 
 def release_card(p, state, sha, branch, stable, number, remark=None, deliverable=None):
     """The card asking an agent to write the milestone; `number` grows with every card of the project."""
+    require_card_project(p)
     folder, profile = primary_folder(p), pilotage_config.profile_name(get_hermes_home())
     base = pilotage_release.released(state, stable)
     values = dict(folder=folder, sha=sha[:12], branch=branch, slug=p.slug, profile=profile,
@@ -1252,6 +1254,7 @@ def new_card(slug: str, b: NewCard):
     if not title:
         raise HTTPException(400, _tr('card_title_empty'))
     p = project_ro(slug)
+    require_card_project(p)
     board = project_board(p)
     settings = config()['requests']
     folder = Path(primary_folder(p)) if primary_folder(p) else None
@@ -1543,9 +1546,10 @@ def create_request_card(text, project=None, source=None, idempotency_key=None, i
         path = projects_db.projects_db_path()
         if path.exists():
             with closing(ro(path)) as conn:
-                project = projects_db.get_project(conn, project_slug)
-        if not project:
+                project = visible_project(conn, project_slug)
+        if not project or project.archived:
             raise HTTPException(400, _tr('project_unknown'))
+        require_card_project(project)
     first = re.sub(r'\s+', ' ', text.splitlines()[0]).strip()
     short = first if len(first) <= 70 else first[:69].rsplit(' ', 1)[0] + '…'
     slug = norm(first).replace(' ', '-')[:40].strip('-') or 'demande'
@@ -1756,12 +1760,33 @@ def gatus_fetch():
         return []
 
 
+def visible_projects(conn):
+    if not pilotage_config.shares_profiles():
+        return projects_db.list_projects(conn, include_archived=False)
+    projects = {}
+    for profile in list_profile_names():
+        for project in projects_db.list_projects(conn, include_archived=False, profile=profile):
+            projects[project.id] = project
+    return sorted(projects.values(), key=lambda p: p.created_at)
+
+
+def visible_project(conn, slug):
+    if not pilotage_config.shares_profiles():
+        return projects_db.get_project(conn, slug)
+    return next((p for p in visible_projects(conn) if p.id == slug or p.slug == slug.lower()), None)
+
+
+def require_card_project(project):
+    if pilotage_config.shares_profiles() and pilotage_config.profile_name(get_hermes_home()) not in project.agents:
+        raise HTTPException(400, 'Attach this project to the active profile before creating a card.')
+
+
 def native_projects():
     path = projects_db.projects_db_path()
     if not path.exists():
         return []
     with closing(ro(path)) as conn:
-        return projects_db.list_projects(conn, include_archived=False)
+        return visible_projects(conn)
 
 
 def project_cards(projects, project):
@@ -2263,6 +2288,7 @@ def create_aspect_card(slug: str, body: AspectBody):
     if not entry: raise HTTPException(404,_tr('product_missing'))
     project=entry['native']
     if not project: raise HTTPException(400,_tr('product_project_missing'))
+    require_card_project(project)
     label_key, _, assignee, title_key, items = ASPECTS[body.aspect]
     assignee = aspect_assignee(assignee)
     name = entry['product']['name']
