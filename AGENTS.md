@@ -10,7 +10,7 @@ Nothing specific to one owner goes into the plugin: no agent names, agents bus, 
 - An automation that only makes sense for one owner (one GitHub account, one agents bus, one machine) lives outside the plugin, in that owner's own repository, and reads its own section of `pilotage.yaml`. Unknown sections are ignored silently by `dashboard/pilotage_config.py`, so they can share the file.
 - Test fixtures use neutral names (`alex`, `robin`, `Example/drive`, `example.com`).
 - `tests/test_portable_install.py` copies the shipped package into an empty `HERMES_HOME` with another owner and checks that no forbidden name appears in the files or the API output. Keep that test green; add a word to its digest list rather than to plain text.
-- Exceptions: `LICENSE`, `plugin.yaml` `author` / `homepage`, and the README install line.
+- Exceptions: `LICENSE`, `plugin.yaml` `author` / `homepage`, and the README install and contributors lines.
 
 ## Rule: no restart, and one profile at a time
 

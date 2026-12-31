@@ -109,6 +109,6 @@ def test_fresh_home_copied_plugin(tmp_path, monkeypatch):
         if relative == 'README.md':
             lines = text.splitlines()
             for line in lines:
-                check_text(line, IDENTITY if line.startswith('hermes plugins install ') else frozenset())
+                check_text(line, IDENTITY if line.startswith(('hermes plugins install ', '[![Contributors](')) else frozenset())
         else:
             check_text(text, IDENTITY if relative in ('LICENSE', 'plugin.yaml') else frozenset())

@@ -139,6 +139,10 @@ python -m pytest tests
 
 Before a stable release, [check the README visuals](docs/releasing.md). The tests use throwaway Kanban databases and never touch your boards. `desktop/plugin.js` is the page; `dashboard/plugin_api.py` is its read and write API, mounted under `/api/plugins/pilotage`.
 
+## Contributors
+
+[![Contributors](https://contrib.rocks/image?repo=Zacaria/hermes-pilotage)](https://github.com/Zacaria/hermes-pilotage/graphs/contributors)
+
 ## License
 
 [MIT](LICENSE)

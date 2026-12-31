@@ -697,9 +697,13 @@ def publish(directory, slug, deliverable=None):
                 git(clone, 'tag', '-f', '-a', tag, sha, '--cleanup=verbatim', '-F', notes)
                 git(clone, 'push', 'origin', 'refs/tags/' + tag)
             if 'github.com' in origin.lower():
-                if _run(['gh', 'release', 'view', tag], clone, check=False) is None:
-                    _run(['gh', 'release', 'create', tag, '--verify-tag', '--title', tag, '--notes-file', notes], clone)
-                else:
+                generate = release_config(folder, sha, deliverable).get('generate_notes') is True
+                body = _run(['gh', 'release', 'view', tag, '--json', 'body', '--jq', '.body'], clone, check=False)
+                if body is None:
+                    _run(['gh', 'release', 'create', tag, '--verify-tag', '--title', tag, '--notes-file', notes]
+                         + (['--generate-notes'] if generate else []), clone)
+                # A retry keeps the generated part: `gh release edit` cannot write it again.
+                elif not (generate and body.replace('\r\n', '\n').startswith(pending['changelog'].strip())):
                     _run(['gh', 'release', 'edit', tag, '--notes-file', notes], clone)
             progress(step, 'done')
             if site is not None:

@@ -275,6 +275,34 @@ def test_failing_gh_leaves_stable_then_retry_succeeds(tmp_path, monkeypatch):
     assert log.read_text().startswith('release create v0.1.0 --verify-tag')
 
 
+@pytest.mark.skipif(os.name == 'nt', reason='the fake gh and the git hook are shell scripts')
+@pytest.mark.parametrize(('generate', 'existing', 'edited'), [
+    (True, 'Changes for testers\r\n\r\nGenerated', False),
+    (True, 'Older notes', True),
+    (False, 'Changes for testers', True),
+])
+def test_generated_release_notes_are_opt_in_and_kept_on_retry(tmp_path, monkeypatch, generate, existing, edited):
+    project = Project(tmp_path, host='github.com')
+    (project.repo / 'pilotage.json').write_text(json.dumps({'release': {'test': 'exit 0', 'generate_notes': generate}}))
+    log, body, binaries, broken = tmp_path / 'gh.log', tmp_path / 'body', tmp_path / 'bin', tmp_path / 'broken'
+    binaries.mkdir()
+    (binaries / 'gh').write_text(f'#!/bin/sh\n[ "$2" = view ] && exec cat "{body}"\necho "$@" >> "{log}"\n')
+    (binaries / 'gh').chmod(0o755)
+    hook = project.origin / 'hooks' / 'update'
+    hook.write_text(f'#!/bin/sh\n[ "$1" != refs/heads/stable ] || [ ! -e "{broken}" ]\n')
+    hook.chmod(0o755)
+    monkeypatch.setenv('PATH', f'{binaries}{os.pathsep}{os.environ["PATH"]}')
+    broken.touch()
+    project.testers()
+    assert project.publish(project.commit('0.1.0'))['pending']['error'] == 'stable'
+    assert log.read_text().startswith('release create v0.1.0 --verify-tag')
+    assert ('--generate-notes' in log.read_text()) is generate
+    body.write_bytes(existing.encode())
+    broken.unlink()
+    assert project.publish()['pending'] is None
+    assert ('release edit v0.1.0' in log.read_text()) is edited
+
+
 def test_a_tag_on_another_commit_is_refused_and_unchanged(project):
     project.testers()
     first = project.commit('0.1.0')

@@ -156,6 +156,8 @@ A project that publishes [milestones](features.md#milestones) names its test com
 
 Pilotage runs it through the shell (`cmd.exe` on Windows) in a fresh clone of the published commit, so it must install what it needs. It fails on a non-zero exit or after 30 minutes. It does not receive `HERMES_*`, `PILOTAGE_*` or variables whose name contains `KEY`, `TOKEN`, `SECRET`, `PASSWORD` or `CREDENTIAL`, and gets a temporary `HERMES_HOME`. The last 20 lines of its output are shown on the page when it fails.
 
+On GitHub, `"generate_notes": true` next to `test` (per deliverable when you declare several) appends GitHub's generated notes, the merged pull requests and their authors, below the changelog you reviewed. They are not part of that review. Off by default.
+
 ### Independent deliverables
 
 One repository can declare named deliverables in the committed root `pilotage.json`:
